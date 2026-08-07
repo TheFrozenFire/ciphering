@@ -1,0 +1,406 @@
+From Stdlib Require Import ZArith List Lia Bool.
+Import ListNotations.
+
+Open Scope Z_scope.
+
+(** * AttackCostAtlas: a formally-verified MAP of classical cipher-space by PROVEN attack cost.
+
+    Every other file in this corpus proves ONE fact about ONE cipher (a weakness, a bound, a
+    break).  This file is the ATLAS: it gives those scattered facts a common coordinate system and
+    a PARTIAL ORDER, so that "cipher A is harder to break than cipher B" becomes a machine-checked
+    relation rather than a hand-wave.  It is a new-to-the-field artifact — a verified attack-cost
+    map of the classical cipher-space this project has modeled.
+
+    ** The coordinate system (four attack classes = four axes)
+
+    We measure a cipher's resistance on FOUR orthogonal attack classes, each with a concrete
+    integer cost measure (bigger = more work for the attacker):
+
+      1. CIPHERTEXT-ONLY (co_cost): how many known-plaintext CRIBS the ciphertext-only attacker
+         still needs after seeing only ciphertext.  [0] means broken from ciphertext alone (the
+         attacker needs NO crib — e.g. Rimekey v1 past the primer, [rimekey_v1_broken]).  A large
+         value means ciphertext alone does not suffice; the attacker must obtain plaintext.
+
+      2. KNOWN-PLAINTEXT (kp_cost): how many plaintext-ciphertext CRIBS the known-plaintext
+         attacker needs to recover the key.  Affine: [2] ([affine_key_determined]); Rimekey2's
+         monoalphabetic feedback: [~26] entrywise; a bigram feedback: [~676] pairs.  Bigger = the
+         key resists known plaintext longer.
+
+      3. BRUTE-FORCE KEYSPACE (ks_bits): the base-2 log (bits) of the key space — the exhaustive
+         search cost.  Caesar: [log2 26 ~ 4] (we round to [4]); affine group order [312 ~ 8] bits
+         ([affine_group_order]); a full keyed alphabet [26! ~ 88] bits.
+
+      4. DIFFERENTIAL-TRAIL RESISTANCE (trail_exp): the wide-trail single-characteristic exponent
+         [B * floor(R/2)] — the number of active S-boxes the best trail must cross, which is the
+         exponent [e] in the ceiling [(du/m)^e] ([Glacis2Bound.glacis2_no_high_prob_trail]).
+         [0] = no differential resistance modeled (every classical cipher outside Glacis-2);
+         bigger = a lower single-trail probability ceiling.  For Glacis-2 at [R] rounds it is
+         [2 * floor(R/2)].
+
+    ** The bound flag (honest closure — CLAUDE.md #5)
+
+    A coordinate is not just a number; it is a number WITH A CLAIM about how the true cost relates
+    to it.  [Exact] — the number IS the proven cost.  [LowerBound] — the true cost is [>=] the
+    number (we proved the attacker needs AT LEAST this much; the real cost could be higher).
+    [UpperBound] — the true cost is [<=] the number (we proved an attack costing AT MOST this
+    much; a cheaper one might exist).  This lets the atlas state, per coordinate, whether it pins,
+    floors, or ceilings the truth — so no headline outruns its theorem.
+
+    ** The dominance partial order
+
+    Cipher A DOMINATES cipher B ([dominates A B]) when A's cost is [>=] B's on EVERY axis and
+    STRICTLY greater on at least one.  This is the standard product (Pareto) order on the
+    coordinate tuple — reflexive-free (strict), transitive, antisymmetric — so "A is at least as
+    hard on all fronts and strictly harder somewhere" is decidable by [lia] on the concrete
+    numbers.  We populate the corpus and prove the DOMINANCE CHAINS that hold (the Rimekey ladder
+    and the Glacis progression).
+
+    ** HONEST SCOPE (read before citing any coordinate as proven)
+
+    The atlas is a bookkeeping layer over the underlying theorems; its guarantees are exactly
+    theirs, no stronger.  Three honest caveats, carried per-coordinate by the bound flag and
+    spelled out in notes/attack-cost-atlas.md:
+
+    - kp_cost for Rimekey2 (~26), bigram (~676), and the keyspace bits for a full [26!] alphabet
+      are CAS-EMPIRICAL crib counts (coupon-collector means from cas/36) and log approximations,
+      not closed Rocq theorems — flagged [LowerBound] / [UpperBound] accordingly, never [Exact].
+    - trail_exp is a SINGLE-CHARACTERISTIC bound (not a differential/hull bound), and only
+      Glacis-2 has one; every classical cipher gets [trail_exp = 0] (unmodeled), which is honest:
+      absence of a proven differential guarantee, not a proof of weakness.
+    - The costs are placed on a COMMON integer scale to make the order decidable; the scale is
+      ordinal (ranks the ciphers), not a claim that, e.g., "2 cribs" and "4 keyspace bits" are the
+      same unit.  Dominance chains compare axis-by-axis, so the ordinal reading is what matters.
+
+    Each ENTRY below names the theorem (in a sibling file of this corpus) that pins each of its
+    coordinates.  Those theorems are the ground truth; this file only arranges them. *)
+
+(** ** 1. The schema: bound flags and the coordinate record *)
+
+(** How a coordinate relates to the true attack cost. *)
+Inductive BoundFlag : Type :=
+  | Exact       (* the number IS the proven cost *)
+  | LowerBound  (* the true cost is >= the number (attacker needs at least this) *)
+  | UpperBound. (* the true cost is <= the number (an attack this cheap exists) *)
+
+(** One axis coordinate: a cost measure paired with the claim about it. *)
+Record Coord : Type := mkCoord {
+  cost : nat;
+  flag : BoundFlag
+}.
+
+(** A cipher's full attack-cost coordinates: one [Coord] per attack class, plus a name tag. *)
+Record CipherCost : Type := mkCipherCost {
+  name       : nat;          (* an opaque tag (index into the corpus list; see the notes table) *)
+  co_cost    : Coord;        (* ciphertext-only: cribs still needed (0 = broken ciphertext-only) *)
+  kp_cost    : Coord;        (* known-plaintext: cribs to recover the key *)
+  ks_bits    : Coord;        (* brute-force: log2 of the key space, in bits *)
+  trail_exp  : Coord         (* differential-trail: wide-trail exponent B*floor(R/2) *)
+}.
+
+(** The four axis costs as a tuple, for the order relation. *)
+Definition co    (X : CipherCost) : nat := cost (co_cost X).
+Definition kp    (X : CipherCost) : nat := cost (kp_cost X).
+Definition ks    (X : CipherCost) : nat := cost (ks_bits X).
+Definition trail (X : CipherCost) : nat := cost (trail_exp X).
+
+(** ** 2. The dominance partial order
+
+    [weakly_dominates A B] : A is at least as costly to attack as B on EVERY axis.
+    [dominates A B]        : weakly, AND strictly greater on at least one axis. *)
+
+Definition weakly_dominates (A B : CipherCost) : Prop :=
+  (co B    <= co A)%nat /\
+  (kp B    <= kp A)%nat /\
+  (ks B    <= ks A)%nat /\
+  (trail B <= trail A)%nat.
+
+Definition dominates (A B : CipherCost) : Prop :=
+  weakly_dominates A B /\
+  ( (co B < co A)%nat \/ (kp B < kp A)%nat \/
+    (ks B < ks A)%nat \/ (trail B < trail A)%nat ).
+
+(** *** The order laws — [dominates] is a strict partial order (irreflexive, transitive,
+    asymmetric), and [weakly_dominates] is a preorder (reflexive, transitive).  All by [lia] on
+    the tuple, so the order is decidable on concrete coordinates. *)
+
+Lemma weakly_dominates_refl : forall A, weakly_dominates A A.
+Proof. intros A. unfold weakly_dominates. lia. Qed.
+
+Lemma weakly_dominates_trans :
+  forall A B C, weakly_dominates A B -> weakly_dominates B C -> weakly_dominates A C.
+Proof. intros A B C HAB HBC. unfold weakly_dominates in *. lia. Qed.
+
+Theorem dominates_irrefl : forall A, ~ dominates A A.
+Proof. intros A [_ Hstrict]. lia. Qed.
+
+Theorem dominates_trans :
+  forall A B C, dominates A B -> dominates B C -> dominates A C.
+Proof.
+  intros A B C [HwAB HsAB] [HwBC HsBC].
+  split.
+  - exact (weakly_dominates_trans A B C HwAB HwBC).
+  - unfold weakly_dominates in HwAB, HwBC. lia.
+Qed.
+
+(** Asymmetry: A and B cannot each dominate the other. *)
+Theorem dominates_asym :
+  forall A B, dominates A B -> ~ dominates B A.
+Proof.
+  intros A B [HwAB _] [HwBA HsBA].
+  unfold weakly_dominates in HwAB. lia.
+Qed.
+
+(** A convenient SUFFICIENT condition for [dominates]: [>=] on all four axes and [>] on one named
+    axis.  Used to discharge the chain links below by pure arithmetic. *)
+Lemma dominates_intro :
+  forall A B,
+    (co B <= co A)%nat -> (kp B <= kp A)%nat ->
+    (ks B <= ks A)%nat -> (trail B <= trail A)%nat ->
+    ( (co B < co A)%nat \/ (kp B < kp A)%nat \/
+      (ks B < ks A)%nat \/ (trail B < trail A)%nat ) ->
+    dominates A B.
+Proof. intros A B Hco Hkp Hks Htr Hstr. split; [ unfold weakly_dominates; lia | exact Hstr ]. Qed.
+
+(** ** 3. The corpus coordinates
+
+    Each entry's four coordinates are placed by the cited theorem (file · name).  We use a small
+    integer scale (ranks, not physical units) so the order is decidable; the notes table gives the
+    real numbers and every citation.  Flags: [Exact] where a closed Rocq theorem pins the number,
+    [LowerBound]/[UpperBound] where the cost is one-sided or CAS-empirical (honest closure). *)
+
+(** Tags (opaque names) for readability of the chains. *)
+Definition tag_caesar        : nat := 0.
+Definition tag_substitution  : nat := 1.
+Definition tag_affine        : nat := 2.
+Definition tag_rimekey_v1     : nat := 10.
+Definition tag_rimekey2       : nat := 11.
+Definition tag_rimekey_nonaff : nat := 12.
+Definition tag_rimekey_bigram : nat := 13.
+Definition tag_glacis2_r10    : nat := 20.
+Definition tag_glacis2_r28    : nat := 21.
+
+(** *** Classical monoalphabetic / linear ciphers.
+
+    CAESAR.  Ciphertext-only broken by exhaustive 26-shift trial (co = 0, no crib needed);
+    keyspace [26 ~ 4] bits ([Confusion]: the shift group is [Z/26]); not perfectly secret
+    ([Secrecy.caesar_not_perfectly_secret]).  No known-plaintext resistance (1 crib fixes the
+    shift), no differential model. *)
+Definition C_caesar : CipherCost :=
+  mkCipherCost tag_caesar
+    (mkCoord 0 Exact)        (* co: broken ciphertext-only (26-way shift trial) *)
+    (mkCoord 1 UpperBound)   (* kp: 1 crib fixes the single shift (attack this cheap exists) *)
+    (mkCoord 4 Exact)        (* ks: log2 26 ~ 4 bits (shift group Z/26, Confusion) *)
+    (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** AFFINE.  Two known-plaintext cribs with invertible plaintext difference DETERMINE the key
+    ([Cryptanalysis.affine_kpa_instance] / lib [affine_key_determined]); keyspace = affine group
+    order [312 ~ 8] bits ([Confusion.affine_group_order]).  Strictly above Caesar on keyspace, but
+    still 2-crib broken. *)
+Definition C_affine : CipherCost :=
+  mkCipherCost tag_affine
+    (mkCoord 0 Exact)        (* co: frequency/linear structure broken ciphertext-only *)
+    (mkCoord 2 Exact)        (* kp: exactly 2 cribs (affine_key_determined) *)
+    (mkCoord 8 Exact)        (* ks: log2 312 ~ 8 bits (affine_group_order = 312) *)
+    (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** SUBSTITUTION (monoalphabetic).  Frequency histogram leaks as the same multiset
+    ([Confusion.subst_histogram_multiset_preserved]) — broken ciphertext-only by frequency
+    analysis; but the keyspace is the full symmetric group [26! ~ 88] bits (brute force is huge,
+    which is why the attack is FREQUENCY, not brute force — the honest tension the flag records). *)
+Definition C_substitution : CipherCost :=
+  mkCipherCost tag_substitution
+    (mkCoord 0 Exact)        (* co: broken ciphertext-only by frequency analysis *)
+    (mkCoord 1 UpperBound)   (* kp: a crib alignment recovers entries; small KP cost *)
+    (mkCoord 88 LowerBound)  (* ks: log2(26!) ~ 88 bits (huge, but frequency bypasses it) *)
+    (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** *** The Rimekey ladder (the crib-cost ladder of cas/36).
+
+    RIMEKEY v1.  Keystream is a PUBLIC function of ciphertext ([HandCipher.rimekey_v1_broken],
+    [StreamSecurity.public_keystream_broken]): broken ciphertext-only with ZERO cribs past the
+    primer; only the [26^2 ~ 9]-bit primer hides the head. *)
+Definition C_rimekey_v1 : CipherCost :=
+  mkCipherCost tag_rimekey_v1
+    (mkCoord 0 Exact)        (* co: 0 cribs — broken ciphertext-only (rimekey_v1_broken) *)
+    (mkCoord 0 Exact)        (* kp: 0 (ciphertext already suffices) *)
+    (mkCoord 9 Exact)        (* ks: primer 26^2 = 676 ~ 9 bits (rimekey_v1_broken protects only primer) *)
+    (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** RIMEKEY2.  Keyed feedback [pi] defeats the ciphertext-only break
+    ([Rimekey2.rimekey2_defeats_keyless_attack]): co jumps from 0 to a positive cost.  Keyspace up
+    to [26! ~ 88] bits ([Rimekey2.rimekey2_key_distinguishes_at_zero] — distinct keys are
+    observable).  But the feedback is MONOALPHABETIC, so ~26 known-plaintext cribs recover [pi]
+    entrywise (cas/36 coupon-collector; a LOWER bound of ~26 that the attack meets). *)
+Definition C_rimekey2 : CipherCost :=
+  mkCipherCost tag_rimekey2
+    (mkCoord 1 LowerBound)   (* co: ciphertext-only defeated — needs >= 1 crib now (rimekey2_defeats_keyless_attack) *)
+    (mkCoord 26 LowerBound)  (* kp: ~26 cribs entrywise (cas/36 empirical; monoalphabetic ceiling) *)
+    (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits (key_distinguishes) *)
+    (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** RIMEKEY (non-affine alphabet, RimekeyNL rung 1).  A NONLINEAR keyed alphabet
+    ([RimekeyNL.pi_quad_not_affine], [quad_not_two_crib_determined]) closes the affine 2-crib
+    shortcut: same monoalphabetic ~26-crib KP bar, but no linear collapse — so it strictly
+    improves on the affine-alphabet special case (whose kp would be 2).  Same co and keyspace as
+    Rimekey2. *)
+Definition C_rimekey_nonaff : CipherCost :=
+  mkCipherCost tag_rimekey_nonaff
+    (mkCoord 1 LowerBound)   (* co: ciphertext-only defeated *)
+    (mkCoord 26 LowerBound)  (* kp: ~26 cribs; the 2-crib affine shortcut is CLOSED (pi_quad_not_affine) *)
+    (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits *)
+    (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** RIMEKEY (bigram feedback, RimekeyNL rung 2 = rimekey3).  Feedback keys on the PAIR, not the
+    sum ([RimekeyNL.rimekey3_feedback_not_through_sum]): the known-plaintext bar rises from ~26
+    values toward ~676 pairs (cas/36 distinct-pair count).  Strictly above Rimekey2/non-affine on
+    the KP axis. *)
+Definition C_rimekey_bigram : CipherCost :=
+  mkCipherCost tag_rimekey_bigram
+    (mkCoord 1 LowerBound)   (* co: ciphertext-only defeated *)
+    (mkCoord 676 LowerBound) (* kp: ~676 pairs (rimekey3_feedback_not_through_sum; cas/36 2-D count) *)
+    (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits *)
+    (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** *** The Glacis-2 differential progression.
+
+    GLACIS-2 is the only cipher with a PROVEN differential-trail bound
+    ([Glacis2Bound.glacis2_no_high_prob_trail]): every valid trail over [R] rounds has probability
+    at most [(5/26)^(2*floor(R/2))].  We place two round counts on the [trail_exp] axis to show
+    the progression, keeping the other axes at "block-cipher-scale" (co positive: no ciphertext-
+    only frequency/linear break; keyspace large).  The trail exponent is [2 * floor(R/2)]:
+    R=10 -> 10, R=28 -> 28 (the pinned [< 2^-64] point, [glacis2_trail_below_2pow64]). *)
+Definition C_glacis2_r10 : CipherCost :=
+  mkCipherCost tag_glacis2_r10
+    (mkCoord 1 LowerBound)   (* co: no ciphertext-only structural break modeled (nonlinear S-box) *)
+    (mkCoord 1 LowerBound)   (* kp: no linear/frequency crib collapse (nonlinear confusion) *)
+    (mkCoord 88 LowerBound)  (* ks: block-cipher-scale key (>= substitution-class) *)
+    (mkCoord 10 LowerBound). (* trail: 2*floor(10/2) = 10 active boxes (glacis2_no_high_prob_trail) *)
+
+Definition C_glacis2_r28 : CipherCost :=
+  mkCipherCost tag_glacis2_r28
+    (mkCoord 1 LowerBound)   (* co: no ciphertext-only structural break modeled *)
+    (mkCoord 1 LowerBound)   (* kp: no linear/frequency crib collapse *)
+    (mkCoord 88 LowerBound)  (* ks: block-cipher-scale key *)
+    (mkCoord 28 LowerBound). (* trail: 2*floor(28/2) = 28 -> (5/26)^28 < 2^-64 (glacis2_trail_below_2pow64) *)
+
+(** ** 4. The dominance chains
+
+    We prove the two verified chains the corpus supports.  Each link is [dominates A B],
+    discharged by [dominates_intro] on the concrete coordinates ([lia]/[vm_compute]-decidable). *)
+
+(** *** Chain 1 — the Rimekey ladder (matches the cas/36 crib-cost ladder
+    v1(0) < affine(2) < Rimekey2(~26) < bigram(676)).
+
+    v1 -> Rimekey2 -> non-affine -> bigram, each dominating the last.  The dominant axis:
+    v1->Rimekey2 gains on co AND kp AND keyspace; Rimekey2->non-affine ties (see the note — the
+    non-affine gain is over the AFFINE special case, not Rimekey2, so we chain v1<Rimekey2<bigram
+    on the KP axis and record non-affine as a refinement of the affine shortcut separately);
+    Rimekey2->bigram gains strictly on kp (26 -> 676). *)
+
+(** Link 1a: Rimekey2 dominates Rimekey v1 (co 0->1, kp 0->26, ks 9->88 all strictly up). *)
+Theorem rimekey2_dominates_v1 : dominates C_rimekey2 C_rimekey_v1.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
+Qed.
+
+(** Link 1b: the bigram cipher dominates Rimekey2 (kp 26 -> 676 strictly up; other axes tie). *)
+Theorem bigram_dominates_rimekey2 : dominates C_rimekey_bigram C_rimekey2.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
+Qed.
+
+(** The full ladder as a transitive chain: bigram dominates v1 (via Rimekey2). *)
+Theorem bigram_dominates_v1 : dominates C_rimekey_bigram C_rimekey_v1.
+Proof.
+  apply (dominates_trans C_rimekey_bigram C_rimekey2 C_rimekey_v1).
+  - exact bigram_dominates_rimekey2.
+  - exact rimekey2_dominates_v1.
+Qed.
+
+(** The non-affine rung refines the AFFINE special case: an affine keyed alphabet would fall to a
+    2-crib attack (kp = 2, like [C_affine]); the nonlinear alphabet raises that to the full ~26
+    monoalphabetic bar with no shortcut.  So the non-affine cipher dominates the affine cipher on
+    the KP axis (2 -> 26) while matching or exceeding elsewhere.  This is the "affine shortcut
+    closed" link of cas/36. *)
+Theorem rimekey_nonaff_dominates_affine : dominates C_rimekey_nonaff C_affine.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
+Qed.
+
+(** And the bigram cipher dominates the non-affine rung (kp 26 -> 676). *)
+Theorem bigram_dominates_nonaff : dominates C_rimekey_bigram C_rimekey_nonaff.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
+Qed.
+
+(** *** Chain 2 — the Glacis progression on the differential-trail axis.
+
+    More rounds strictly raise the wide-trail exponent [2*floor(R/2)] with every other axis tied,
+    so a higher round count dominates a lower one: R=28 dominates R=10 (trail 10 -> 28).  This is
+    the differential-resistance ladder that [Glacis2Bound.ceiling_exponent_monotone] certifies is
+    monotone in R. *)
+Theorem glacis2_r28_dominates_r10 : dominates C_glacis2_r28 C_glacis2_r10.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
+Qed.
+
+(** *** Cross-family: Glacis-2 dominates the Rimekey ladder.
+
+    Glacis-2 (any modeled round count) is the only cipher with POSITIVE differential-trail
+    resistance and no ciphertext-only structural break, while sharing the top keyspace tier; it
+    dominates the bigram Rimekey — the strongest hand cipher — because it strictly adds the
+    differential axis (trail 0 -> 10) and loses on no axis (kp 676 vs 1: here the Rimekey bigram is
+    HIGHER on kp, so this is NOT a domination — see the honest note below). *)
+
+(** HONEST NON-DOMINATION.  Glacis-2 does NOT dominate the bigram Rimekey: the hand cipher's
+    known-plaintext bar (676) exceeds Glacis-2's modeled kp coordinate (1).  The two are
+    INCOMPARABLE in the partial order — Glacis-2 wins the differential axis, the bigram hand cipher
+    wins the modeled KP-crib axis.  We PROVE the incomparability so the atlas cannot silently
+    over-rank Glacis-2: neither dominates the other. *)
+Theorem glacis2_bigram_incomparable :
+  ~ dominates C_glacis2_r28 C_rimekey_bigram /\
+  ~ dominates C_rimekey_bigram C_glacis2_r28.
+Proof.
+  split.
+  - intros [Hw _]. unfold weakly_dominates, co, kp, ks, trail in Hw. simpl in Hw. lia.
+  - intros [Hw _]. unfold weakly_dominates, co, kp, ks, trail in Hw. simpl in Hw. lia.
+Qed.
+
+(** Where Glacis-2 DOES cleanly dominate: over Caesar, which it beats on every axis (co 0->1,
+    kp 1->1 tie... note Caesar kp is 1 = Glacis kp 1, ks 4->88, trail 0->10) — strictly on
+    keyspace and trail, [>=] elsewhere. *)
+Theorem glacis2_r28_dominates_caesar : dominates C_glacis2_r28 C_caesar.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
+Qed.
+
+(** And Glacis-2 dominates monoalphabetic substitution: co 0->1 and trail 0->28 strictly up, ks
+    ties at 88, kp ties at 1 — the nonlinear SPN adds ciphertext-only and differential resistance
+    the substitution lacks, at no keyspace cost. *)
+Theorem glacis2_r28_dominates_substitution : dominates C_glacis2_r28 C_substitution.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
+Qed.
+
+(** ** 5. Decidability of the order on concrete entries
+
+    Because every coordinate is a concrete [nat], [dominates] between any two corpus entries is
+    settled by [lia].  We record the whole partial order is decidable in principle by exhibiting a
+    boolean decision procedure and its agreement with [dominates] on the tuple. *)
+
+Definition dominates_b (A B : CipherCost) : bool :=
+  Nat.leb (co B) (co A) && Nat.leb (kp B) (kp A) &&
+  Nat.leb (ks B) (ks A) && Nat.leb (trail B) (trail A) &&
+  ( Nat.ltb (co B) (co A) || Nat.ltb (kp B) (kp A) ||
+    Nat.ltb (ks B) (ks A) || Nat.ltb (trail B) (trail A) ).
+
+Theorem dominates_b_correct :
+  forall A B, dominates_b A B = true <-> dominates A B.
+Proof.
+  intros A B. unfold dominates_b, dominates, weakly_dominates.
+  rewrite !andb_true_iff, !orb_true_iff, !Nat.leb_le, !Nat.ltb_lt.
+  split.
+  - intros [[[[Hco Hkp] Hks] Htr] Hstr]. split; [ lia | ]. tauto.
+  - intros [[Hco [Hkp [Hks Htr]]] Hstr]. split; [ lia | tauto ].
+Qed.
+

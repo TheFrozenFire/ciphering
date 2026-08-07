@@ -37,3 +37,4 @@ theory/StreamSecurity.v
 theory/Glacis2.v
 theory/Glacis2Bound.v
 theory/RimekeyPRF.v
+theory/AttackCostAtlas.v

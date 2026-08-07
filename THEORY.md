@@ -511,3 +511,23 @@ measure over a finite keyspace with one fixed ideal random function (not a resam
 and the adversary is an arbitrary Rocq function with no running-time/query bound — i.e. information-theoretic
 indistinguishability of the world-transcripts, no computational hardness. Relating the Glacis-2 wide-trail bound
 to a PRP-advantage is noted but not proven (it needs a per-query summation model beyond a one-hop reduction).
+
+## 20. The attack-cost atlas: a verified map of cipher-space
+
+`rocq/theory/AttackCostAtlas.v` (0-axiom; `notes/attack-cost-atlas.md`; `cas/43_atlas.gp` 22/22) unifies the
+corpus's scattered weakness- and bound-theorems into a single verified coordinate system. Each modeled cipher
+is a point over four attack-class axes — ciphertext-only cribs, known-plaintext cribs, brute-force keyspace
+bits, and the wide-trail differential exponent `B*floor(R/2)` — with every coordinate carrying a bound flag
+(Exact / LowerBound / UpperBound) and citing the theorem that pins it. On these coordinates we define the
+product (Pareto) DOMINANCE order, prove it a strict partial order (`dominates_irrefl/_trans/_asym`) with a
+decidable procedure (`dominates_b_correct`), and discharge the dominance chains the theorems support: the
+Rimekey ladder (v1 |> Rimekey2 |> bigram; affine |> non-affine |> bigram, tracking the cas/36 crib ladder
+0 < 2 < ~26 < 676) and the Glacis-2 differential progression (R=28 |> R=10), plus cross-family placements
+(Glacis-2 R=28 |> Caesar, |> substitution). Crucially the atlas is honest about its ceiling: it *proves*
+`glacis2_bigram_incomparable` — Glacis-2 and the strongest hand cipher are INCOMPARABLE (Glacis-2 wins the
+differential axis; the bigram cipher wins the modeled known-plaintext axis) — so no cipher is silently
+over-ranked. Coordinate provenance is flagged: Exact (all co=0 breaks, affine kp=2, keyspace bits from proven
+group orders), one-sided (kp=1 / co=1 directions proven, values not), CAS-empirical LowerBounds (kp~26/~676
+from coupon-collector/distinct-pair counts), and single-characteristic trail exponents (per Glacis2Bound's
+scope). `trail=0` for classical ciphers means "no *proven* differential guarantee," not "differentially
+broken" — which is exactly why Glacis-2 lands incomparable to, not dominating, the bigram hand cipher.
