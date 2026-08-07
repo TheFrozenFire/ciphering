@@ -416,3 +416,23 @@ moduli are even, so §11's `Δ = m/2` quadratic collapse is `m`-independent — 
 figure-shift for rare case/digits (preserving the small square, the `26!` keyed alphabet, and the
 bounded-error self-sync), reaching for a confusable-pruned base32 (`m ≈ 32`, Crockford drops `I/L/O/U`) only
 when the plaintext is natively alphanumeric.
+
+## 16. Differential & linear cryptanalysis over Z/m (a machine-checked attack framework)
+
+`rocq-proofs/DifferentialCryptanalysis.v` (0-axiom; instantiated in `rocq/theory/DiffCryptDemo.v`, cross-
+confirmed by `cas/38_ddt.gp`) lifts differential/linear cryptanalysis from a CAS *measurement* (cas/33) to
+a reusable *theory* over a general modulus `m`. An S-box is any `f : Z -> Z` on the residues `0..m-1`; the
+Difference Distribution Table cell `ddt_count m f dx dy` counts inputs `x` with `(f(x+dx) - f(x)) mod m = dy`,
+and differential uniformity `du m f` is its maximum over nonzero input differences. Proven for general `m`:
+each DDT row partitions the `m` inputs (`ddt_row_sum`); an **affine** S-box `f x = (a x + b) mod m` has the
+worst possible `DU = m` (`affine_du_max`, its difference `(a·dx) mod m` is constant in `x`); and — promoting
+§11's CAS observation to a theorem — over any **even** modulus the *nonlinear* map `x^2 mod m` also collapses
+to `DU = m` at `dx = m/2` (`sq_even_du_max`; `sq_du_26` gives the concrete `du 26 (x^2 mod 26) = 26`). A
+counting "affine-predictability" proxy (`lin_best`, honestly *not* the complex-character Fourier linearity of
+Z/m — that is out of scope for an integer-only development) shows affine maps are perfectly predictable
+(`affine_lin_best_max`). Instantiated on the corpus' real S-boxes the security gap is concrete and matches
+CAS value-for-value: Glacis' `sbox8` has `DU = 5, lin_best = 16`; the keyed-lookup alphabet `DU = 10,
+lin_best = 14`; Glacis' `diff8` over Z/8 has `DU = 4` — every genuinely nonlinear S-box beats the
+affine/even-modulus ceiling of `m`. This is the foundation the wide-trail bound builds on: once an S-box's DU
+is a theorem, "no differential trail over R rounds exceeds probability `(DU/m)^(active S-boxes)`" becomes a
+composable, checkable claim.

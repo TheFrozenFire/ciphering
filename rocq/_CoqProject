@@ -32,4 +32,5 @@ theory/Secrecy.v
 theory/Cryptanalysis.v
 theory/Rimekey2.v
 theory/RimekeyNL.v
+theory/DiffCryptDemo.v
 theory/StreamSecurity.v
