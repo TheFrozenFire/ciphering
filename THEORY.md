@@ -486,3 +486,28 @@ proven arithmetically and via invertibility, but the general combinatorial count
 of model: related-key, structural/integral/algebraic attacks, key-schedule weaknesses, and the exact Fourier
 linear correlation (lin_best is a counting proxy). Every theorem says "no single trail exceeds p," never "the
 cipher is secure." A single-trail differential-and-linear ceiling is necessary, not sufficient.
+
+## 19. Reduction-style provable security: the classical/modern bridge
+
+`rocq-proofs/ProvableSecurity.v` + `rocq/theory/RimekeyPRF.v` (both 0-axiom) bring the modern game-based canon
+onto the Rocq surface, constructively. A distinguisher is a boolean function; "advantage" is modeled
+combinatorially as an integer count over an explicit finite key sample (the numerator of `|Pr_real - Pr_ideal|`
+over a common denominator — the same integer-fraction discipline as the wide-trail bound, never dividing). On
+the PRF game (keyed family vs ideal random function) and an IND game it proves the reduction skeleton: from a
+construction-distinguisher `A` and a `world_transform` building `A`'s view from an oracle, the reduced
+distinguisher `B(A) = A o world_transform` satisfies `Adv_construction = Adv_PRF(B(A))` (tight, EasyCrypt
+`byequiv`-style), with a triangle inequality for multi-hop proofs. `RimekeyPRF.v` instantiates it: because
+`rimekey2_enc` uses its alphabet only as a function `Z->Z`, it *is* a world-transform, giving **"Rimekey2 is a
+secure stream cipher up to advantage eps if the keyed alphabet pi is an eps-PRF"** (`rimekey2_streamcipher_secure`),
+and the analogue for the bigram feedback (`rimekey3_streamcipher_secure`). The games are proven non-vacuous by
+a concrete separating adversary.
+
+**The honest payoff.** This replaces the qualitative "classical-strength, not AES" caveat with a precise
+statement of *where* the gap is: the ARCHITECTURE is reduction-sound, only the PRIMITIVE is classical. The
+premise "pi is an eps-PRF" is a hypothesis the development does not discharge for the concrete hand-computable
+alphabets — pi is a fixed 26-letter monoalphabetic map, and §10/§16 already show ~26 cribs recover it, so
+`Adv_PRF` is large for those alphabets. Scope of the model (stated at the definitions): advantage is a counting
+measure over a finite keyspace with one fixed ideal random function (not a resampling measure-theoretic Pr),
+and the adversary is an arbitrary Rocq function with no running-time/query bound — i.e. information-theoretic
+indistinguishability of the world-transcripts, no computational hardness. Relating the Glacis-2 wide-trail bound
+to a PRP-advantage is noted but not proven (it needs a per-query summation model beyond a one-hop reduction).
