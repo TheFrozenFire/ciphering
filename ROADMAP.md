@@ -23,9 +23,9 @@ The Vigenère family: per-position translation in `Z/26Z`, a schedule `nat → Z
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
 | **Vigenère** | `c = p + k[i mod L]` | VIGENÈRE | ✅ |
-| **Beaufort** | `c = k − p` — *reciprocal / involution* | BEAUFORT | ⬜ ⭐ (self-inverse) |
-| **Variant** | `c = p − k` (decrypt-Vigenère as encrypt) | VARIANT | ⬜ |
-| **Gronsfeld** | Vigenère, digit key 0–9 | GRONSFELD | ⬜ |
+| **Beaufort** | `c = k − p` — *reciprocal / involution* | BEAUFORT | ✅ (self-inverse; `E_k = T_k∘ν`) |
+| **Variant** | `c = p − k` (decrypt-Vigenère as encrypt) | VARIANT | ✅ |
+| **Gronsfeld** | Vigenère, digit key 0–9 | GRONSFELD | ✅ (keyspace 10^L proven) |
 | **Porta / Portax** | reciprocal 13-alphabet table (`Z/13` involution) | PORTA, PORTAX | ⬜ ⭐ (13-structure inside 26) |
 | **Quagmire I–IV** | Vigenère with keyed plaintext/ciphertext alphabets | QUAGMIRE I–IV | ⬜ (needs keyed-alphabet layer) |
 | **Nicodemus** | Vigenère then columnar transposition | NICODEMUS | ⬜ (composite: class 1 ∘ 5) |
@@ -37,7 +37,7 @@ A single permutation of the alphabet; the *linear* ones expose multiplication th
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
 | **Simple / keyed substitution** | arbitrary permutation ∈ `Sym(26)`; keyword alphabet | KEY PHRASE, HEADLINES, NUMBERED KEY (sub), NULL | ⬜ (foundational) |
-| **Affine / Atbash** | `c = a·p + b`, `gcd(a,26)=1` — *units group* `(Z/26)*` | (not ACA; archetype) | ⬜ ⭐ (first multiplication) |
+| **Affine / Atbash** | `c = a·p + b`, `gcd(a,26)=1` — *units group* `(Z/26)*` | (not ACA; archetype) | ✅ ⭐ (units `(Z/26)*⋉(Z/26,+)`) |
 | **Homophonic** | one→many, flattens frequency | HOMOPHONIC | ⬜ ⭐ (secrecy connection) |
 | **Baconian** | letter → 5-bit codeword | BACONIAN | ⬜ (injective bit-encoding) |
 | **Compressocrat** | substitution + compression | COMPRESSOCRAT | ⬜ |
@@ -66,7 +66,7 @@ Pure permutation theory; letters are fixed, only positions move.
 
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
-| **Columnar family** | keyed column permutation ∈ `Sym(n)` | COMPLETE/INCOMPLETE COLUMNAR, MYSZKOWSKI, AMSCO, NIHILIST TRANSPOSITION, CADENUS | ⬜ (foundational) |
+| **Columnar family** | keyed column permutation ∈ `Sym(n)` | COMPLETE/INCOMPLETE COLUMNAR, MYSZKOWSKI, AMSCO, NIHILIST TRANSPOSITION, CADENUS | ✅ complete columnar (→ `PermutationCipher`); incomplete/Myszkowski/AMSCO/Cadenus ⬜ |
 | **Geometric** | zigzag / route read-out | RAILFENCE, REDEFENCE, ROUTE, SEQUENCE | ⬜ |
 | **Symmetry-structured** | Grille = rotating stencil (`C4`); Swagman = Latin square | GRILLE, SWAGMAN | ⬜ ⭐ (rotational / Latin-square symmetry) |
 
@@ -76,7 +76,7 @@ generalizes `CipherTheory.senc`, and is the closest classical analogue of modern
 
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
-| **Autokey** | keystream = primer ‖ plaintext (self-propagating) | AUTOKEY | ⬜ ⭐⭐ |
+| **Autokey** | keystream = primer ‖ plaintext (self-propagating) | AUTOKEY | ✅ ⭐⭐ (feedback keystream) |
 | **Running key** | keystream = long natural-language text | RUNNING KEY | ⬜ ⭐ |
 | **Progressive / Interrupted key** | shift advances each period / restarts on a trigger | PROGRESSIVE KEY, INTERRUPTED KEY | ⬜ |
 | **Gromark / Periodic Gromark** | lagged-Fibonacci PRNG generates the running number key | GROMARK, PERIODIC GROMARK | ⬜ ⭐⭐ (genuine PRNG keystream) |

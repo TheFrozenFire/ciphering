@@ -98,3 +98,54 @@ the key-to-permutation map deliberately, state the intended security property in
 (a non-existence theorem — "no low-cost distinguisher of this shape"), and prove correctness and the
 structural properties from the start rather than bolting verification on afterward. Having the theory
 before the construction is the entire bet of this repo.
+
+## 6. Findings from the first cipher batch (Beaufort, Affine, Autokey, Columnar)
+
+Formalizing four ciphers from four different ACA classes sharpened the map. Each pinned down one
+axis of the design space, and the recurring structure was lifted into the reusable libraries.
+
+**The substitution / transposition dichotomy is real and total.** A symmetric cipher acts on a
+length-`n` message in one of two orthogonal ways. A *substitution* fixes every position and relabels
+the symbol there — it lives in `Sym(Σ)^n` (per-position symbol permutations), and this is the entire
+subject of `CipherTheory`. A *transposition* does the exact opposite: it fixes every symbol's
+identity and permutes the `n` positions — it lives in `Sym(n)`, and needed a **separate library**,
+`RocqProofs.PermutationCipher` (gather-by-index-list, inverse index, `perm_index_roundtrip`). The two
+share *no* machinery — no modulus, no residues, opaque letters — and meet only at the abstract
+`cipher_correct`/`cipher_enc_injective` layer ("decrypt is a left inverse"). `columnar_is_permutation`
+(ciphertext = plaintext as a multiset) is the formal reason transposition alone is transparent to
+frequency analysis, exactly as substitution alone is transparent to anagramming.
+
+**The confusion axis has additive → multiplicative → affine strata.** Vigenère/Caesar/Beaufort live
+in the *additive* group `(Z/26,+)`, where every key is invertible for free (negation), so correctness
+carries no side condition. Beaufort refines this: it is translation composed with the fixed order-2
+automorphism `ν : x ↦ −x`, i.e. `E_k = T_k ∘ ν` — a *reciprocal* (self-inverse) cipher sitting in the
+reflection coset of the affine group, captured generically by
+`CipherTheory.mapi_from_pointwise_inverse`. Affine breaks out of the additive world into the full ring
+`Z/26`: `x ↦ a·x + b` is correct **only when `a` is a unit** (`gcd(a,26)=1`; the 12 units), a genuine
+proof obligation — a non-unit like `a=2` folds the alphabet 2-to-1 (proven). The reusable fact is
+`ModularArithmetic.mod_mul_inv_cancel` (an element with a modular inverse is left-cancellable). The
+affine key group is the semidirect product `(Z/26)* ⋉ (Z/26,+)` of order 312 — the first *non-abelian*
+key group, and the template for every keyed-alphabet / matrix cipher to come (Hill = the scalar unit
+`a` promoted to an invertible matrix; Quagmire = the affine map promoted to an arbitrary `Sym(26)`).
+
+**The keystream axis runs feedforward → feedback.** `CipherTheory.senc` fixes the schedule
+`sched : nat → Z` *before* seeing the message — a *feedforward* keystream, independent of the data
+(the OTP is the perfect-secrecy endpoint). Autokey is the minimal *feedback* generalization: the
+keystream is `key ++ plaintext`, so each plaintext symbol becomes the key for the symbol `L` positions
+later. This is precisely a self-synchronizing stream cipher's topology (a finite primer seeds a
+register; each keystream symbol is a function of prior plaintext), and its weakness — the keystream
+*is* the plaintext, shifted, so it inherits its statistics — is exactly why the modern fix (CFB mode)
+keeps the feedback topology but replaces identity-feedback with a strong pseudorandom filter. The
+generalization these two endpoints point at (a stateful schedule `step : S → Z → (Z × S)` with one
+`feedback_roundtrip`, subsuming `senc` and autokey) is the next library addition — see the roadmap.
+
+**Synthesis toward the novel scheme.** The two orthogonal weak actions compose into strength:
+alternating substitution (confusion — defeats anagramming, class 1–3) with transposition (diffusion —
+spreads each symbol's influence, defeats frequency analysis, class 5) is precisely the
+substitution-permutation network at the heart of every modern block cipher, and iterating the
+composition reaches far more of `Sym(Σ^n)` than either factor alone. `CipherTheory` (the `Sym(Σ)^n`
+side) and `PermutationCipher` (the `Sym(n)` side) are now both in place — the two halves an SPN
+formalization instantiates. The remaining primitives to understand before designing are: the
+multiplicative/matrix mixing (Hill), the diffusion-by-fractionation family (Bifid, class 4), and the
+feedback keystream generalization — after which a novel SPN-shaped scheme can be built and its
+correctness + structural properties proven in this same framework from the first line.
