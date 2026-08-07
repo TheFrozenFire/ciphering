@@ -51,10 +51,15 @@ differential-trail exponent — bigger is better on every one).
 | **Rimekey2** | 3 | 88 | 3 | 1 | 26 | 88 | 0 | **Pareto-optimal** — the **sweet spot** |
 | **Rimekey non-affine** | 3 | 88 | 3 | 1 | 26 | 88 | 0 | *coincides* with Rimekey2 on this grid (not a distinct point) |
 | **Rimekey bigram** | 4 | 88 | 3 | 1 | 676 | 88 | 0 | **Pareto-optimal** (buys the KP bar for +1 lookup) |
+| **Rimekey4 additive** | 4 | 9 | 1000\* | 0 | 0 | 9 | 0 | **DOMINATED by v1** (keyless-broken, yet costs +2 lookups and a blown-open window) |
+| **Rimekey4 nonlinear** | 4 | 88 | 1000\* | 1 | 677 | 88 | 0 | **Pareto-optimal but at a robustness cost** (widest KP bar; error window collapsed) |
 
 \* sentinel values for the OTP: a message-length key is unbounded memory and perfect secrecy is
 un-broken ciphertext-only / known-plaintext; capped to a large `nat` (1000) to keep the record
-computable. **These are modeling placements**, flagged in the Rocq file and below.
+computable. The Rimekey4 rows reuse the same `1000` sentinel for their `err_window` — the
+self-modifying alphabet **lost bounded self-sync** (`Rimekey4.rk4_*_error_unbounded_forward`: a
+single ciphertext slip corrupts the tail forever), a *proven* robustness collapse modeled as an
+unbounded window. **These are modeling placements**, flagged in the Rocq file and below.
 
 Smaller `err_window` is better; the Rimekey family's **3** is a *proven* window
 (`{j, j+1, j+2}` then resync — `HandCipher.rimekey_error_prefix_unaffected` +
@@ -146,6 +151,32 @@ affine-alphabet variant (`nonaff_pareto_dominates_affine_alpha`). For just **+1 
 v1** it crosses the decisive ciphertext-only line, and (free) closes the affine shortcut. Reach for
 the **bigram** only when the threat model includes known-plaintext and the operator can absorb the
 second strip lookup (2→4 lookups) to buy the 26→676 KP bar. **v1 is teaching-only.**
+
+## The Rimekey4 frontier verdict — a stronger-KP but error-fragile cipher (task #11)
+
+The self-modifying keyed alphabet (`AttackCostAtlas` / `Rimekey4Cryptanalysis`) places two new points
+on the plane, and the frontier reads off the honest trade — accounting for the **error-window cost**
+the state incurs (`rimekey4_frontier_verdict`):
+
+- **Additive Rimekey4 is DOMINATED by v1 — off the frontier** (`v1_pareto_dominates_rimekey4_add`).
+  It has the *same broken security* as v1 (keyless, `rimekey4_additive_unwinds`) but costs strictly
+  more on every effort coordinate: +2 lookups (the extra strip advance) and a window that blew open
+  (3 → unbounded). v1 is no harder to run, at least as secure, and strictly cheaper — so the additive
+  self-modification is a **strict loss**: it adds nothing and costs both effort and robustness. This is
+  the sharpest form of "additive adds nothing."
+- **Nonlinear Rimekey4 does NOT Pareto-dominate the bigram** despite being *strictly more secure*
+  (kp 676 → 677, `rimekey4_nl_dominates_bigram`) — because its error window **regressed** from a
+  proven 3 to unbounded. `effort_leq` fails (1000 > 3), so the security gain does not translate into a
+  Pareto win (`rimekey4_nl_not_pareto_dominates_bigram`); nor does the bigram dominate it
+  (`bigram_not_pareto_dominates_rimekey4_nl`). They are **incomparable**: nonlinear buys the widest KP
+  bar at the price of self-synchronization. It is a **new, distinct Pareto point** (nothing dominates
+  it), but *purchased with error-fragility*, not a free upgrade over the bigram.
+
+The verdict this exposes is exactly what the frontier is built to show: **a stronger-KP cipher can be
+worse on robustness, so "more secure on one axis" does not imply "Pareto-better."** Reach for nonlinear
+Rimekey4 only when the threat model prioritizes known-plaintext resistance *and* the channel is clean
+enough that an unbounded error window is acceptable (no garbled-symbol resync). For hand use on a noisy
+channel, the bigram's bounded 3-wide window is the more robust choice at a slightly lower KP bar.
 
 ## Honest caveats — what is proven vs modeled (CLAUDE.md #5)
 

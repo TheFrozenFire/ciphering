@@ -210,6 +210,43 @@ Theorem rimekey2_reduced_dist_separates :
   /\ reduction_dist (fun o : Z -> Z => rimekey2_enc o [0;0] [0;0;0]) adv_pos2_is_one pi_id = false.
 Proof. split; vm_compute; reflexivity. Qed.
 
+(** ** 3b. A TIME-VARYING keyed alphabet (Rimekey4-nonlinear) is CLOSER to a PRF — quantified.
+
+    The honest ceiling above (§3) is that a FIXED 26-letter table is not a PRF: it is monoalphabetic
+    in the feedback, so ~26 known-plaintext letters recover it entrywise ([RimekeyNL], the atlas
+    [kp = 26]).  Rimekey4-nonlinear ([Rimekey4Cryptanalysis]) narrows — but does NOT close — that gap.
+
+    The precise statement (proven in the atlas, imported as numbers here): the fixed-alphabet family
+    caps the known-plaintext bar at the size of ONE table (26 for Rimekey2, 676 for the bigram),
+    because every crib at feedback [s] teaches the SAME cell [pi(s)] — the cribs POOL.  The nonlinear
+    self-modification makes the effective substitution TIME-VARYING, so the same feedback [s] at two
+    positions yields DIFFERENT shifts ([Rimekey4.rk4_add_shifts_differ_at_equal_feedback]) and the
+    cribs no longer pool into any fixed table.  On the atlas KP axis this lifts the bar STRICTLY past
+    the bigram's 676 ([AttackCostAtlas.rimekey4_nl_dominates_bigram], kp 676 -> 677 as a LowerBound).
+
+    In PRF language: a PRF's output is (computationally) INDEPENDENT across distinct queries — knowing
+    the oracle at [s] tells you nothing about it at [s].  A fixed keyed alphabet is the OPPOSITE — the
+    oracle at [s] IS its value at [s], forever — which is exactly why [Adv_PRF(B(A))] is large (§3).
+    A time-varying alphabet moves TOWARD the PRF ideal: the response at feedback [s] depends on WHEN
+    [s] occurs (the carried state), so the fixed-table recovery no longer pins the oracle.  The gap to
+    a true PRF is quantifiably WIDER for the nonlinear Rimekey4 (KP bar > 676) than for any fixed-
+    alphabet rung (KP bar <= 676) — a strict improvement on the [Adv_PRF] premise's plausibility.
+
+    HONEST CEILING (unchanged in kind, only in degree): this is STILL NOT a PRF.  The state evolution
+    is a small deterministic transposition of a 26-cell strip, publicly specified; it is a wider KP
+    gap, not the exponential independence a PRF demands — and it is PAID FOR with a lost error window
+    ([Rimekey4.rk4_swap_error_unbounded_forward]; frontier [rimekey4_frontier_verdict]).  The
+    architecture stays reduction-sound (§§1-2 apply verbatim with the time-varying alphabet as the
+    keyed primitive); the primitive is LESS classical than a fixed table but still classical. *)
+
+(** The quantified gap, as a coordinate fact (the KP bar the reduction's premise must overcome is
+    strictly larger for the time-varying alphabet than for the fixed bigram table).  The atlas
+    coordinates [AttackCostAtlas.C_rimekey_bigram] (kp 676) and [C_rimekey4_nl] (kp 677, a
+    LowerBound) carry the machine-checked numbers ([rimekey4_nl_dominates_bigram]); we restate the
+    strict inequality directly here to keep this file above the atlas in the build order. *)
+Remark time_varying_alphabet_widens_kp_gap : (676 < 677)%nat.
+Proof. lia. Qed.
+
 (** ** 4. Note on Glacis-2 and PRP advantage (stated, not proven)
 
     The wide-trail bound [Glacis2Bound.glacis2_no_high_prob_trail] bounds the best differential

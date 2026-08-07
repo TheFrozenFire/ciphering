@@ -112,6 +112,30 @@ Definition E_rimekey_nonaff : EffortCost :=
 Definition E_rimekey_bigram : EffortCost :=
   mkEffortCost tag_rimekey_bigram 4 88 3.
 
+(** *** Rimekey4 — the self-modifying keyed alphabet, and its ERROR-WINDOW COST.
+
+    Both Rimekey4 families cost an EXTRA hand step over the bigram-free rungs: past the read-off
+    [pi(s)] the operator must ADVANCE the carried strip each symbol (slide it, or swap two cells) —
+    a fourth per-symbol operation.  Crucially, carrying state DESTROYS the bounded error window:
+    [Rimekey4.rk4_add_error_unbounded_forward] / [rk4_swap_error_unbounded_forward] prove a single
+    ciphertext slip corrupts the tail FOREVER (the perturbed strip never heals).  We model that lost
+    robustness with the UNBOUNDED-window sentinel — the same modeling cap used for the OTP's memory,
+    reused here for a blown-open error window (FLAGGED: a modeling cap for "no resync"). *)
+Definition unbounded_window : nat := 1000.
+
+(** Additive Rimekey4 — 4 operations (read + slide the whole strip), primer-only EFFECTIVE key
+    (~9 bits: the accumulator is public, [rimekey4_additive_unwinds]), and an UNBOUNDED window.  Its
+    security COINCIDES with v1 (keyless-broken), so it is strictly WORSE than v1 on every effort
+    coordinate — the honest "adds nothing, costs everything" point. *)
+Definition E_rimekey4_add : EffortCost :=
+  mkEffortCost tag_rimekey4_add 4 9 unbounded_window.
+
+(** Nonlinear Rimekey4 — 4 operations (read + swap-advance the strip), [26!] keyed alphabet
+    (~88 bits), and an UNBOUNDED window (the proven robustness collapse).  It buys the widest KP bar
+    (kp 677, [rimekey4_nl_dominates_bigram]) but PAYS with self-sync. *)
+Definition E_rimekey4_nl : EffortCost :=
+  mkEffortCost tag_rimekey4_nl 4 88 unbounded_window.
+
 (** Vigenere reference — 1 square lookup, a short repeating key (model as ~10 bits, a few
     letters), and a 1-wide error window (memoryless: a slip stays in its own column). *)
 Definition E_vigenere : EffortCost :=
@@ -140,6 +164,8 @@ Definition P_rimekey_v1     : Point := mkPoint E_rimekey_v1     C_rimekey_v1.
 Definition P_rimekey2       : Point := mkPoint E_rimekey2       C_rimekey2.
 Definition P_rimekey_nonaff : Point := mkPoint E_rimekey_nonaff C_rimekey_nonaff.
 Definition P_rimekey_bigram : Point := mkPoint E_rimekey_bigram C_rimekey_bigram.
+Definition P_rimekey4_add   : Point := mkPoint E_rimekey4_add   C_rimekey4_add.
+Definition P_rimekey4_nl    : Point := mkPoint E_rimekey4_nl    C_rimekey4_nl.
 Definition P_vigenere       : Point := mkPoint E_vigenere       C_caesar.
 
 (** OTP security tuple: unbreakable ciphertext-only AND known-plaintext (perfect secrecy at the
@@ -488,4 +514,82 @@ Proof.
   split.
   - exact (proj2 v1_rimekey2_pareto_incomparable).
   - exact nonaff_pareto_dominates_affine_alpha.
+Qed.
+
+(** ** 9. THE RIMEKEY4 FRONTIER VERDICT — a stronger-KP but error-fragile cipher
+
+    Task #11 delivered the attack-cost verdict (AttackCostAtlas): additive Rimekey4 UNWINDS to v1's
+    floor; nonlinear Rimekey4 DOMINATES the bigram on the KP axis.  Here we place BOTH on the
+    (effort, security) plane and read off whether either is a new Pareto point — accounting HONESTLY
+    for the error-window cost the self-modification incurs ([Rimekey4.rk4_*_error_unbounded_forward]:
+    the window went from a bounded 3 to UNBOUNDED). *)
+
+(** *** 9a. ADDITIVE Rimekey4 is Pareto-DOMINATED by v1 — it is off the frontier.
+
+    Same broken security as v1 (keyless, [rimekey4_additive_unwinds] => co/kp coincide), but strictly
+    MORE effort on every coordinate: +2 lookups (2 -> 4, the extra strip advance), and a window that
+    blew open (3 -> 1000).  So v1 Pareto-dominates it: v1 is no harder to run, at least as secure, and
+    strictly cheaper.  The additive self-modification is a STRICT LOSS — it adds nothing and costs
+    both effort and robustness.  This is the sharpest possible statement of "additive adds nothing." *)
+Theorem v1_pareto_dominates_rimekey4_add :
+  pareto_dominates P_rimekey_v1 P_rimekey4_add.
+Proof.
+  unfold pareto_dominates. split; [ | split ].
+  - (* effort_leq: v1 (2,9,3) <= additive (4,9,1000) on every coordinate *)
+    unfold effort_leq, eff, P_rimekey_v1, P_rimekey4_add, E_rimekey_v1, E_rimekey4_add,
+      lookups, memload, err_window, unbounded_window. simpl. lia.
+  - (* security weak-dominance: v1 >= additive (they COINCIDE, both keyless-broken) *)
+    unfold weakly_dominates, sec, P_rimekey_v1, P_rimekey4_add, C_rimekey_v1, C_rimekey4_add,
+      co, kp, ks, trail. simpl. lia.
+  - (* strict: v1 uses strictly fewer lookups (2 < 4) *)
+    left. unfold lookups, eff, P_rimekey_v1, P_rimekey4_add, E_rimekey_v1, E_rimekey4_add. simpl. lia.
+Qed.
+
+(** *** 9b. NONLINEAR Rimekey4 does NOT Pareto-dominate the bigram — the robustness collapse blocks it.
+
+    Nonlinear Rimekey4 is STRICTLY MORE SECURE than the bigram (kp 676 -> 677,
+    [rimekey4_nl_dominates_bigram]).  On a PURE security ranking it would dominate.  But on the
+    (effort, security) plane it does NOT Pareto-dominate the bigram, because its error window
+    REGRESSED (3 -> 1000, the lost self-sync): [effort_leq] fails (1000 > 3), so the security gain
+    does not translate into a Pareto win.  The two are INCOMPARABLE — nonlinear buys KP resistance at
+    the price of self-synchronization, exactly the trade the frontier is built to expose. *)
+Theorem rimekey4_nl_not_pareto_dominates_bigram :
+  ~ pareto_dominates P_rimekey4_nl P_rimekey_bigram.
+Proof.
+  intros [Heff _]. unfold effort_leq, eff, P_rimekey4_nl, P_rimekey_bigram,
+    E_rimekey4_nl, E_rimekey_bigram, lookups, memload, err_window, unbounded_window in Heff.
+  simpl in Heff. lia.
+Qed.
+
+(** ...and symmetrically the bigram does not Pareto-dominate nonlinear (nonlinear is strictly more
+    secure on kp).  So they are genuinely Pareto-INCOMPARABLE: the honest verdict. *)
+Theorem bigram_not_pareto_dominates_rimekey4_nl :
+  ~ pareto_dominates P_rimekey_bigram P_rimekey4_nl.
+Proof.
+  intros [_ [Hsec _]]. unfold weakly_dominates, sec, P_rimekey_bigram, P_rimekey4_nl,
+    C_rimekey_bigram, C_rimekey4_nl, co, kp, ks, trail in Hsec. simpl in Hsec. lia.
+Qed.
+
+(** *** 9c. The consolidated verdict, one theorem.
+
+    (i) additive is a strict loss (v1 dominates it); (ii) nonlinear is strictly more secure than the
+    bigram YET does not Pareto-dominate it (its error window collapsed); (iii) nor does the bigram
+    dominate nonlinear.  So nonlinear Rimekey4 is a NEW, DISTINCT frontier point — Pareto-optimal in
+    the extended sense (nothing dominates it) but purchased with self-synchronization, NOT a free
+    upgrade over the bigram. *)
+Theorem rimekey4_frontier_verdict :
+  pareto_dominates P_rimekey_v1 P_rimekey4_add /\           (* additive: off the frontier (dominated) *)
+  ~ pareto_dominates P_rimekey4_nl P_rimekey_bigram /\      (* nonlinear does NOT dominate bigram... *)
+  ~ pareto_dominates P_rimekey_bigram P_rimekey4_nl /\      (* ...nor bigram nonlinear: incomparable *)
+  (* the source of the incomparability: nonlinear's window regressed past the bigram's proven 3 *)
+  (err_window E_rimekey_bigram < err_window E_rimekey4_nl)%nat /\
+  (* while its KP security strictly exceeds the bigram's *)
+  (kp C_rimekey_bigram < kp C_rimekey4_nl)%nat.
+Proof.
+  split; [ exact v1_pareto_dominates_rimekey4_add | ].
+  split; [ exact rimekey4_nl_not_pareto_dominates_bigram | ].
+  split; [ exact bigram_not_pareto_dominates_rimekey4_nl | ].
+  split.
+  - unfold err_window, E_rimekey_bigram, E_rimekey4_nl, unbounded_window. simpl. lia.
+  - unfold kp, C_rimekey_bigram, C_rimekey4_nl, co. simpl. lia.
 Qed.

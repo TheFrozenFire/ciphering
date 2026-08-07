@@ -631,3 +631,38 @@ forward RESYNC is destroyed (`rk4_add_error_unbounded_forward`, `rk4_swap_error_
 `rk4_error_does_not_resync`; CAS: a lone error corrupts ~17 (additive) / ~3.5 (nonlinear) later positions).
 Whether the crib-pooling defeat actually raises the KP/unicity bar past the bigram is the verdict (§ next):
 this section proves correctness and characterizes the error-window cost only, and claims NO KP-resistance yet.
+
+## 25. The Rimekey4 verdict: additive unwinds, nonlinear beats 676 (at a cost)
+
+Applying the §24 known-plaintext/unicity ruler to the self-modifying alphabet (`rocq/theory/Rimekey4Cryptanalysis.v`,
+0-axiom; `cas/48_rimekey4_verdict.gp`) splits the two update families cleanly.
+
+**The additive advance UNWINDS — completely.** Sliding the strip by the feedback is affine over Z/26: the
+slide accumulates a *public*, ciphertext-computable offset `acc = sum of past feedbacks`, so the effective
+shift `k_i = (s_i + acc_i) mod 26` is a public function of the ciphertext. A machine-checked keyless recovery
+(`rimekey4_additive_unwinds`) inverts it past the primer with ZERO cribs (CAS: 0 mismatches / 3000 trials; and
+subtracting the accumulator removes every crib-pooling conflict). Additive self-modification adds no
+known-plaintext resistance whatever — it collapses to the v1 public-keystream break, *below* Rimekey2's wall.
+On the atlas it coincides with v1 (`rimekey4_add_coincides_v1`), and on the frontier it is Pareto-DOMINATED by
+v1 (`v1_pareto_dominates_rimekey4_add`) — same broken security, strictly more effort and a blown-open error
+window. The honest negative, in the tradition of the v1 break.
+
+**The nonlinear (swap) advance BEATS 676 — by the honest weaker route.** Swapping the two strip cells the
+feedback indexes is not affine-collapsible: the swap table is a message-history-dependent permutation with no
+public accumulator, so the linear strip-off provably FAILS (`rimekey4_nonlinear_resists_additive_attack`) and
+cribs no longer pool into any fixed 26- or 676-entry table (CAS: same-feedback conflicts stay irreducible for
+swap, ~70, but become removable ->0 for additive once the accumulator is subtracted — the clean separator). On
+the atlas this lifts the KP bar strictly past the bigram's 676 (`rimekey4_nl_dominates_bigram`, kp=677 as a
+LowerBound = "past 676, shortcuts closed", NOT a proven exact super-676 crib count) — the widest hand-cipher KP
+bar in the corpus, incomparable to Glacis-2 (`glacis2_rimekey4_nl_incomparable`).
+
+**But the gain is PAID FOR, and the frontier says so.** Carrying state destroyed bounded self-synchronization
+(§24's `rk4_*_error_unbounded_forward`, error window 3 -> unbounded). So on the (effort, security) plane the
+nonlinear rung does NOT Pareto-dominate the bigram (`rimekey4_nl_not_pareto_dominates_bigram`,
+`bigram_not_pareto_dominates_rimekey4_nl`) — it is a DISTINCT, more-secure-but-more-fragile point
+(`rimekey4_frontier_verdict`), a stronger-KP cipher purchased with error-fragility, not a free upgrade. A
+time-varying keyed alphabet is a step TOWARD a PRF (query independence widens the KP gap past any fixed table,
+`RimekeyPRF.time_varying_alphabet_widens_kp_gap`) but stays a CLASSICAL hand cipher: a wider crib gap, not
+computer-strength. Honest scope: "beats the wall" = cribs-to-recovery/unicity in the stated model; the kp=677
+is a LowerBound (no hardness bound claimed); the error-window collapse and the additive unwind are the fully
+proven parts.

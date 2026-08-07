@@ -37,6 +37,8 @@ Coordinates are `(value, flag)`. `E` = `Exact`, `L` = `LowerBound`, `U` = `Upper
 | **Rimekey2** | 1 `L` | 26 `L` | 88 `L` | 0 `E` | `Rimekey2.rimekey2_defeats_keyless_attack`, `rimekey2_key_distinguishes_at_zero`; kp ~26 from cas/36 |
 | **Rimekey non-affine** | 1 `L` | 26 `L` | 88 `L` | 0 `E` | `RimekeyNL.pi_quad_not_affine`, `quad_not_two_crib_determined` (affine 2-crib shortcut closed) |
 | **Rimekey bigram** | 1 `L` | 676 `L` | 88 `L` | 0 `E` | `RimekeyNL.rimekey3_feedback_not_through_sum`; kp ~676 pairs from cas/36 |
+| **Rimekey4 additive** | 0 `E` | 0 `E` | 9 `E` | 0 `E` | `Rimekey4Cryptanalysis.rimekey4_additive_unwinds` (keyless recovery); coincides with v1 (`rimekey4_add_coincides_v1`) |
+| **Rimekey4 nonlinear** | 1 `L` | 677 `L` | 88 `L` | 0 `E` | `Rimekey4Cryptanalysis.rimekey4_nonlinear_resists_additive_attack`; kp > 676 (`rimekey4_nl_dominates_bigram`); cas/48 |
 | **Glacis-2 (R=10)** | 1 `L` | 1 `L` | 88 `L` | 10 `L` | `Glacis2Bound.glacis2_no_high_prob_trail`; trail = 2·floor(10/2) |
 | **Glacis-2 (R=28)** | 1 `L` | 1 `L` | 88 `L` | 28 `L` | `Glacis2Bound.glacis2_trail_below_2pow64` → (5/26)²⁸ < 2⁻⁶⁴; trail = 2·floor(28/2) |
 
@@ -73,6 +75,37 @@ least one. Proven as a strict partial order (irreflexive, transitive, asymmetric
 - `rimekey_nonaff_dominates_affine` (the non-affine rung raises the affine special case's 2-crib
   bar to the full ~26 monoalphabetic bar — the "affine shortcut closed" link), and
   `bigram_dominates_nonaff`.
+
+**Chain 1b — the Rimekey4 self-modifying-alphabet verdict** (task #11):
+
+```
+   Rimekey4 nonlinear   (kp 677 — top of the KP ladder)
+        ▲
+        │ rimekey4_nl_dominates_bigram   (kp 676→677; cribs stop pooling into ANY fixed table)
+        │
+   Rimekey bigram        (kp 676)
+        ⋮
+   Rimekey v1  ≡  Rimekey4 additive   (co 0, kp 0 — IDENTICAL: rimekey4_add_coincides_v1)
+```
+
+- **Additive Rimekey4 UNWINDS.** The strip-slide accumulates a *public*, ciphertext-computable
+  offset `acc = Σ past feedbacks`, so the effective shift `k_i = (s_i + acc_i) mod 26` is a public
+  function of the ciphertext — a keyless recovery (`rimekey4_additive_unwinds`) inverts it past the
+  primer with **zero cribs**. Its coordinates *coincide* with Rimekey v1
+  (`rimekey4_add_coincides_v1`); neither dominates the other (`rimekey4_add_not_dominates_v1` /
+  `v1_not_dominates_rimekey4_add`). The additive self-modification adds **no** attack resistance —
+  it does not even reach Rimekey2's wall. cas/48 confirms 0 mismatches / 3000 keyless trials, and
+  that subtracting the public accumulator removes all crib-pool conflicts (→ 0).
+- **Nonlinear (swap) Rimekey4 DOMINATES the bigram** on the KP axis (`rimekey4_nl_dominates_bigram`,
+  kp 676→677 `LowerBound`): the swap table is a message-history-dependent permutation with no public
+  accumulator, so the linear strip-off *fails* (`rimekey4_nonlinear_resists_additive_attack`) and
+  cribs no longer pool into any fixed 26- or 676-entry table (cas/48: ~60 irreducible same-feedback
+  conflicts / length-100, vs 0 removable for additive). By transitivity it dominates the whole lower
+  ladder (`rimekey4_nl_dominates_rimekey2`). It is **incomparable to Glacis-2**
+  (`glacis2_rimekey4_nl_incomparable`), just as the bigram was — the widest KP bar of any hand
+  cipher here, but no differential guarantee. **Honest ceiling:** kp = 677 is a `LowerBound` meaning
+  "> 676, shortcuts closed," *not* an exact super-676 crib count — a wider KP gap, not
+  computer-strength; and it is paid for with a lost error window (carried on the frontier).
 
 **Chain 2 — the Glacis-2 differential progression** (on the `trail` axis, other axes tied):
 
@@ -115,6 +148,8 @@ The atlas is a bookkeeping layer; its guarantees are exactly those of the cited 
 | kp = 1 / co = 1 (Caesar/subst KP, Rimekey/Glacis co) | **`Upper`/`Lower`, one-sided** | "at most one crib" / "at least one crib now" — direction is known, exact value is not. |
 | kp = 26 (Rimekey2, non-affine) | **CAS-empirical `LowerBound`** | ~26 is the coupon-collector mean from `cas/36`; Rocq proves the monoalphabetic *structure* (`rimekey2_defeats_keyless_attack`), not the exact 26. |
 | kp = 676 (bigram) | **CAS-empirical `LowerBound`** | Rocq proves the feedback does not factor through the sum (`rimekey3_feedback_not_through_sum`); the ~676 pair count is measured in `cas/36`. |
+| co = 0 / kp = 0 (Rimekey4 additive) | **Proven `Exact`** | `rimekey4_additive_unwinds` — a keyless recovery inverts the additive family past the primer (the accumulator is public); it coincides with v1. |
+| kp = 677 (Rimekey4 nonlinear) | **`LowerBound`, "> 676, shortcuts closed"** | Rocq proves the linear strip-off *fails* (`rimekey4_nonlinear_resists_additive_attack`); the "cribs do not pool into any fixed table" claim is measured in `cas/48` (irreducible same-feedback conflicts). The 677 encodes "strictly past the bigram ceiling," **not** an exact crib count. |
 | ks = 88 (26! alphabets) | **`LowerBound`, log-approx** | log2(26!) ≈ 88.38; the *keyspace-distinguishes* structure is proven (`key_distinguishes`), the bit count is arithmetic (cas/43). |
 | trail = 10, 28 (Glacis-2) | **Proven `LowerBound`, single-characteristic** | `glacis2_no_high_prob_trail` bounds each **trail** individually — **not** the differential (which sums trails, the "differential effect"), and the R=28 → 2⁻⁶⁴ point is pinned by `vm_compute`. See `Glacis2Bound.v`'s HONEST SCOPE header. |
 | trail = 0 (all classical) | **Honest "unmodeled"** | Absence of a *proven* differential guarantee — **not** a proof of weakness. |

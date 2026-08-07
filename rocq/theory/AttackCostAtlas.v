@@ -176,6 +176,8 @@ Definition tag_rimekey_v1     : nat := 10.
 Definition tag_rimekey2       : nat := 11.
 Definition tag_rimekey_nonaff : nat := 12.
 Definition tag_rimekey_bigram : nat := 13.
+Definition tag_rimekey4_add   : nat := 14.
+Definition tag_rimekey4_nl    : nat := 15.
 Definition tag_glacis2_r10    : nat := 20.
 Definition tag_glacis2_r28    : nat := 21.
 
@@ -260,6 +262,68 @@ Definition C_rimekey_bigram : CipherCost :=
     (mkCoord 676 Exact)      (* kp: bigram ceiling 676 = 26^2 = cribs-to-full-recovery, now a two-sided theorem (KnownPlaintext.bg_two_sided, pair_code_injective, bigram_ceiling_676); rimekey3_feedback_not_through_sum; coupon-collector mean stays CAS *)
     (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits *)
     (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** *** Rimekey4 — the self-modifying keyed alphabet (task #11 verdict).
+
+    RIMEKEY4-ADDITIVE (slide the strip by the feedback).  The self-modification is affine over
+    Z/26: the slide accumulates a PUBLIC, ciphertext-computable offset, so the effective shift is
+    [(s_i + acc_i) mod 26] with both terms read off the ciphertext.
+    [Rimekey4Cryptanalysis.rimekey4_additive_unwinds] gives a KEYLESS recovery that inverts the
+    cipher past the primer from ciphertext ALONE — the v1-style public-keystream break
+    ([HandCipher.rimekey_v1_broken]).  So its coordinates COINCIDE with Rimekey v1: co = 0 (broken
+    ciphertext-only), kp = 0 (no crib needed), ks = 9 (only the 26^2 primer hides the head).  The
+    added state buys NOTHING; this is the honest negative control. *)
+Definition C_rimekey4_add : CipherCost :=
+  mkCipherCost tag_rimekey4_add
+    (mkCoord 0 Exact)        (* co: keyless-broken (rimekey4_additive_unwinds) — same as v1 *)
+    (mkCoord 0 Exact)        (* kp: 0 cribs (keyless recovery) — the additive slide unwinds *)
+    (mkCoord 9 Exact)        (* ks: only the primer 26^2 ~ 9 bits survives (accumulator is public) *)
+    (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** RIMEKEY4-NONLINEAR (swap the two strip entries the feedback indexes).  The linear strip-off
+    that unwinds the additive family FAILS here
+    ([Rimekey4Cryptanalysis.rimekey4_nonlinear_resists_additive_attack]): the swap table is a
+    message-history-dependent permutation with no public accumulator to subtract.  The substitution
+    is TIME-VARYING, so cribs do not pool into ANY fixed table — neither the 26-entry monoalphabetic
+    pool nor the 676-entry bigram pool CLOSES (cas/48 measures the pooling conflicts).  We record the
+    KP bar STRICTLY ABOVE the bigram's 676 as a [LowerBound] (the fixed-table shortcuts are closed;
+    the residual cost is the whole schedule, not a single table) — the HONEST direction, never
+    [Exact].  co is [LowerBound] 1 (the keyless additive break does not transfer).  The COST of this
+    rung — a LOST bounded error window (unbounded forward, [Rimekey4.rk4_swap_error_unbounded_forward])
+    — is carried on the FRONTIER (EffortSecurityFrontier.v), not this attack-cost map. *)
+Definition C_rimekey4_nl : CipherCost :=
+  mkCipherCost tag_rimekey4_nl
+    (mkCoord 1 LowerBound)   (* co: keyless additive break does not transfer (resists strip-off) *)
+    (mkCoord 677 LowerBound) (* kp: strictly above the bigram 676 — cribs do NOT pool (time-varying); pooling shortcuts closed (rimekey4_nonlinear_resists_additive_attack; cas/48) *)
+    (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits keyed-alphabet state *)
+    (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
+
+(** ADDITIVE FAILS TO DOMINATE v1 — indeed it is coordinate-IDENTICAL to v1 (co/kp/ks/trail all
+    equal), so neither dominates the other.  This is the machine-checked "additive self-modification
+    adds no attack resistance" verdict: it does not climb the ladder at all. *)
+Theorem rimekey4_add_coincides_v1 :
+  co C_rimekey4_add = co C_rimekey_v1 /\ kp C_rimekey4_add = kp C_rimekey_v1 /\
+  ks C_rimekey4_add = ks C_rimekey_v1 /\ trail C_rimekey4_add = trail C_rimekey_v1.
+Proof. unfold co, kp, ks, trail, C_rimekey4_add, C_rimekey_v1. simpl. repeat split; reflexivity. Qed.
+
+Theorem rimekey4_add_not_dominates_v1 : ~ dominates C_rimekey4_add C_rimekey_v1.
+Proof.
+  intros [_ Hstrict]. unfold co, kp, ks, trail, C_rimekey4_add, C_rimekey_v1 in Hstrict. simpl in Hstrict. lia.
+Qed.
+
+Theorem v1_not_dominates_rimekey4_add : ~ dominates C_rimekey_v1 C_rimekey4_add.
+Proof.
+  intros [_ Hstrict]. unfold co, kp, ks, trail, C_rimekey4_add, C_rimekey_v1 in Hstrict. simpl in Hstrict. lia.
+Qed.
+
+(** THE NONLINEAR RUNG DOMINATES THE BIGRAM (kp 676 -> 677 strictly up; co/ks/trail tie).  The
+    time-varying keyed alphabet raises the known-plaintext bar past the bigram ceiling — the top of
+    the Rimekey ladder on the KP axis.  (LowerBound-flagged: the direction is proven / measured, not
+    an exact crib count.) *)
+Theorem rimekey4_nl_dominates_bigram : dominates C_rimekey4_nl C_rimekey_bigram.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
+Qed.
 
 (** *** The Glacis-2 differential progression.
 
@@ -380,6 +444,28 @@ Qed.
 Theorem glacis2_r28_dominates_substitution : dominates C_glacis2_r28 C_substitution.
 Proof.
   apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
+Qed.
+
+(** *** Rimekey4-nonlinear: the top of the KP ladder, incomparable to Glacis-2.
+
+    The nonlinear rung dominates the bigram ([rimekey4_nl_dominates_bigram]); by transitivity it
+    dominates the whole lower Rimekey ladder — the widest known-plaintext bar of any hand cipher in
+    the corpus.  And, exactly as the bigram was, it is INCOMPARABLE to Glacis-2: the hand cipher
+    wins the (modeled) KP-crib axis, Glacis-2 wins the differential axis. *)
+Theorem rimekey4_nl_dominates_rimekey2 : dominates C_rimekey4_nl C_rimekey2.
+Proof.
+  apply (dominates_trans C_rimekey4_nl C_rimekey_bigram C_rimekey2).
+  - exact rimekey4_nl_dominates_bigram.
+  - exact bigram_dominates_rimekey2.
+Qed.
+
+Theorem glacis2_rimekey4_nl_incomparable :
+  ~ dominates C_glacis2_r28 C_rimekey4_nl /\
+  ~ dominates C_rimekey4_nl C_glacis2_r28.
+Proof.
+  split.
+  - intros [Hw _]. unfold weakly_dominates, co, kp, ks, trail in Hw. simpl in Hw. lia.
+  - intros [Hw _]. unfold weakly_dominates, co, kp, ks, trail in Hw. simpl in Hw. lia.
 Qed.
 
 (** ** 5. Decidability of the order on concrete entries

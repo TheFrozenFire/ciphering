@@ -43,3 +43,4 @@ theory/DesignConstraints.v
 theory/KnownPlaintext.v
 theory/UnicityDistance.v
 theory/Rimekey4.v
+theory/Rimekey4Cryptanalysis.v
