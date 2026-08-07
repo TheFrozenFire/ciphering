@@ -149,3 +149,36 @@ formalization instantiates. The remaining primitives to understand before design
 multiplicative/matrix mixing (Hill), the diffusion-by-fractionation family (Bifid, class 4), and the
 feedback keystream generalization — after which a novel SPN-shaped scheme can be built and its
 correctness + structural properties proven in this same framework from the first line.
+
+## 7. The SP-network, and the diffusion lesson (Glacis)
+
+The reusable `CipherTheory.SPNetwork` framework closes the composition question raised in §6: given a
+round family whose every round inverts on and preserves a block-validity predicate `P`, the R-round
+cipher is invertible at **any depth** by one induction (`spn_roundtrip`), discharged by two per-round
+obligations. The novel cipher **Glacis** (`rocq/Glacis.v`) instantiates it — round = AddKey
+(translation) ∘ keyed nonlinear S-box (confusion) ∘ position-permutation (diffusion) — and inherits
+round-trip correctness for free, with a provably non-affine S-box so the round tower cannot collapse
+to a single affine map the way Hill does under a known-plaintext linear solve.
+
+But Glacis also produced the sharpest *diffusion* result in the project, by failing to diffuse:
+**its avalanche is 1/8 at every round depth.** Flipping one input symbol changes exactly one output
+symbol, forever. The cause is structural and is the theorem: its "diffusion" layer is a *pure position
+permutation* — an element of `Sym(n)` that only **moves** symbols — and its S-box acts **per symbol**,
+so no round ever mixes two positions' *values* together. Formally, a transposition has **branch number
+1**: each input position maps to exactly one output position, so a single-symbol perturbation is
+carried, never spread. Confusion (S-box) changes a value in place; transposition relocates it; neither
+lets one position's value *influence another's*. Iterating them therefore permutes-and-relabels but
+never avalanches.
+
+The lesson for a real diffusing cipher is precise: **avalanche requires a value-mixing layer**, one
+where an output symbol is a function of *several* input symbols. The classical mechanics that provide
+it are exactly two we formalized — **linear mixing** (Hill's invertible matrix: `c = A·p`, so every
+output coordinate with a nonzero column entry depends on that input; AES's MixColumns is the modern
+form) and **fractionation** (Bifid: split each letter into coordinates and *recombine coordinates from
+different source letters*, so one input letter's two coordinates land in two different output letters —
+branch number 2). Pure `Sym(n)` transposition is the diffusion primitive with the *weakest* possible
+spreading; it earns its place only in composition with a mixing layer, and only across many rounds.
+So the corrected SPN recipe is confusion ∘ **mixing** ∘ transposition — and Glacis, honestly, is the
+control that shows why the middle term cannot be dropped. Its successor swaps the permutation-only
+diffusion for a Hill-linear or fractionating mix and should reach full avalanche within a few rounds;
+that avalanche bound is the diffusion theorem to prove next (a branch-number / wide-trail argument).
