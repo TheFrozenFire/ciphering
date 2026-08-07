@@ -403,3 +403,110 @@ Section ErrorPropagation.
 
 End ErrorPropagation.
 
+(** ** Part 4 — Cryptanalysis: the v1 keystream is PUBLIC (ciphertext-only break)
+
+    The honest, load-bearing negative result — the analogue for Rimekey of Glacis's
+    "avalanche = 1/8".  Rimekey v1's keystream feedback [k_i = (c_{i-1} + c_{i-2}) mod 26]
+    contains NO secret material: it is a function of CIPHERTEXT ALONE.  An adversary who
+    sees only the ciphertext therefore reconstructs the keystream — and hence the
+    plaintext — at every position past the primer, WITHOUT the key.  Only the
+    [length primer] leading symbols (canonically two, keyspace [26^2 = 676],
+    hand-brute-forceable) are protected.
+
+    We model "the adversary" as the honest decryptor run with the EMPTY primer, i.e.
+    with no key at all: [rimekey_attack] takes only [ct].  This is faithful because the
+    decryption recurrence threads the RECEIVED CIPHERTEXT symbols (see [rimekey_dec_aux]:
+    it recurses on [prev1 c], the ciphertext [c], not on the recovered plaintext), and
+    the attacker holds exactly those.  Its outputs at positions [>= max 2 (length primer)]
+    provably equal the true plaintext.
+
+    Design lesson (recorded in THEORY.md): ciphertext feedback leaks unless the feedback
+    FUNCTION is keyed.  Modern CFB survives only because its feedback runs through a keyed
+    block cipher E_K; Rimekey's runs through key-free addition, so the keystream is public.
+    The fix is task #35 — put a secret into the feedback path.
+
+    Cross-confirmed by [cas/31_rimekey_break.gp], which runs the same keyless recovery. *)
+
+(** Encryption preserves length (the ciphertext is as long as the plaintext). *)
+Lemma rimekey_enc_aux_length :
+  forall msg prev2 prev1 pr,
+    length (rimekey_enc_aux prev2 prev1 pr msg) = length msg.
+Proof.
+  induction msg as [| pm ms IH]; intros prev2 prev1 pr; simpl; [ reflexivity | ].
+  destruct pr as [| p0 prr]; simpl; f_equal; apply IH.
+Qed.
+
+Lemma rimekey_enc_length :
+  forall primer msg, length (rimekey_enc primer msg) = length msg.
+Proof. intros primer msg. apply rimekey_enc_aux_length. Qed.
+
+(** THE ADVERSARY.  Decrypt with NO key (empty primer).  Its only input is [ct]. *)
+Definition rimekey_attack (ct : list Z) : list Z := rimekey_dec_aux 0 0 [] ct.
+
+(** The keyless attacker agrees with the KEYED decryptor at every position past the
+    primer and past the lag-2 turnover, because from index [s = max 2 (length primer)]
+    both are the SAME fresh run [rimekey_dec_aux (c_{s-2}) (c_{s-1}) [] (skipn s ct)]:
+    the primer suffix is empty in BOTH (attacker started empty; keyed decryptor has
+    exhausted its length-[<= s] primer) and the threaded state is pure ciphertext. *)
+Lemma rimekey_attack_agrees_dec :
+  forall primer ct i,
+    (2 <= i)%nat -> (length primer <= i)%nat -> (i < length ct)%nat ->
+    nth i (rimekey_attack ct) 0 = nth i (rimekey_dec primer ct) 0.
+Proof.
+  intros primer ct i Hi2 HiL Hilt.
+  unfold rimekey_attack, rimekey_dec.
+  set (s := Nat.max 2 (length primer)).
+  assert (Hs2  : (2 <= s)%nat)          by (unfold s; lia).
+  assert (Hsi  : (s <= i)%nat)          by (unfold s; lia).
+  assert (Hsle : (s <= length ct)%nat)  by lia.
+  (* express nth i as nth (i - s) of the skipn-suffix, on both sides *)
+  assert (Hatt : nth i (rimekey_dec_aux 0 0 [] ct) 0
+                 = nth (i - s) (skipn s (rimekey_dec_aux 0 0 [] ct)) 0)
+    by (rewrite nth_skipn; f_equal; lia).
+  assert (Hdec : nth i (rimekey_dec_aux 0 0 primer ct) 0
+                 = nth (i - s) (skipn s (rimekey_dec_aux 0 0 primer ct)) 0)
+    by (rewrite nth_skipn; f_equal; lia).
+  rewrite Hatt, Hdec.
+  rewrite (dec_skipn_run ct 0 0 [] s Hs2 Hsle).
+  rewrite (dec_skipn_run ct 0 0 primer s Hs2 Hsle).
+  (* both fresh runs now differ only in the primer suffix, and both are empty *)
+  assert (Hpr : skipn s primer = []) by (apply skipn_all2; unfold s; lia).
+  rewrite Hpr, skipn_nil. reflexivity.
+Qed.
+
+(** THE BREAK.  For any primer and any (valid) message, the keyless attacker recovers
+    the plaintext at every position [i >= max 2 (length primer)].  With the canonical
+    two-letter primer this is every position [i >= 2]: all but the first two symbols
+    fall out of the ciphertext with no key. *)
+Theorem rimekey_v1_broken :
+  forall primer msg,
+    text msg ->
+    forall i,
+      (2 <= i)%nat -> (length primer <= i)%nat -> (i < length msg)%nat ->
+      nth i (rimekey_attack (rimekey_enc primer msg)) 0 = nth i msg 0.
+Proof.
+  intros primer msg Hmsg i Hi2 HiL Hilt.
+  assert (Hlen : length (rimekey_enc primer msg) = length msg)
+    by apply rimekey_enc_length.
+  assert (Hlt' : (i < length (rimekey_enc primer msg))%nat)
+    by (rewrite Hlen; exact Hilt).
+  rewrite (rimekey_attack_agrees_dec primer (rimekey_enc primer msg) i Hi2 HiL Hlt').
+  rewrite rimekey_roundtrip by exact Hmsg. reflexivity.
+Qed.
+
+(** *** Concrete crosswalk (pins the break against [cas/31_rimekey_break.gp])
+
+    For the HELLO vector (primer [DO], length 2) the keyless attacker reproduces
+    plaintext positions 2..9 verbatim; only positions 0,1 (protected by the 26^2 primer)
+    are out of reach. *)
+Theorem rimekey_v1_broken_HELLO :
+  skipn 2 (rimekey_attack ct_HELLO) = skipn 2 msg_HELLO.
+Proof. vm_compute. reflexivity. Qed.
+
+(** And, to show the protection is exactly the primer and nothing more: on THIS vector
+    the keyless attacker gets the first two positions wrong (they encode the primer, not
+    the plaintext) — so the 26^2 keyspace is the whole of the secret. *)
+Theorem rimekey_v1_leading_hidden_HELLO :
+  firstn 2 (rimekey_attack ct_HELLO) <> firstn 2 msg_HELLO.
+Proof. vm_compute. discriminate. Qed.
+

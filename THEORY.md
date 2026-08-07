@@ -233,3 +233,29 @@ cipher must not do" is now a list of theorems, not folklore.
   the best cipher a person can *use*, formally understood. Its next rung is a memorizable nonlinearity
   (a small S-box or keyed alphabet), trading a little memorability for real strength — the exact
   frontier the design criteria name.
+
+## 9. The Rimekey v1 break: ciphertext feedback leaks unless the feedback is keyed
+
+Before adding a nonlinearity, Rimekey v1 must face a harder verdict — and it is the honest analogue of
+§7's "Glacis avalanche = 1/8". Rimekey v1's keystream is `k_i = (c_{i-1} + c_{i-2}) mod 26`: a function
+of **ciphertext alone**, with no secret in it. The 2-letter primer seeds only the first two positions.
+The consequence is fatal (`rocq/theory/HandCipher.v` Part 4, `cas/31_rimekey_break.gp`):
+
+> **`rimekey_v1_broken` (0-axiom).** For every primer and message, the *keyless* decryptor
+> `rimekey_attack ct = rimekey_dec_aux 0 0 [] ct` — which reads only the ciphertext — recovers the
+> plaintext at **every** position `i ≥ 2`: `p_i = (c_i − c_{i-1} − c_{i-2}) mod 26`. Only positions 0,1
+> are protected, by the `26² = 676` primer (`rimekey_v1_leading_hidden_HELLO`, and CAS check 2: exactly
+> one primer matches a known 2-letter head). So v1 provides essentially **no confidentiality** — all but
+> the first two letters fall out of the ciphertext with no key.
+
+The mechanism made this *look* like a feature: because the keystream is a public function of ciphertext,
+both legitimate parties regenerate it, which is exactly why v1 self-synchronizes (§ Part 3) — and it is
+*also* exactly why the attacker regenerates it. Self-synchronization and the leak are the same fact.
+
+**The design lesson, now a constraint on the hand track.** *Ciphertext feedback leaks unless the
+feedback function is itself keyed.* Modern CFB survives precisely because its feedback runs through a
+keyed block cipher `E_K`; Rimekey's runs through key-free addition, so the keystream carries no secret.
+This sharpens §8's constraint 4: feedback buys aperiodicity and self-synchronization, but the *combiner*
+must depend on the key or the whole keystream is public. Rimekey's next rung (a keyed mixed alphabet /
+memorizable S-box) is therefore not merely a strength upgrade — it is the **minimum fix that makes the
+cipher secret at all**, by putting the secret where the feedback reads it.
