@@ -26,6 +26,7 @@ Nicodemus.v
 Glacis.v
 theory/Confusion.v
 theory/HandCipher.v
+theory/Modulus.v
 theory/Keystream.v
 theory/Secrecy.v
 theory/Cryptanalysis.v

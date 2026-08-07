@@ -114,17 +114,35 @@ and the CAS numbers. "KP" = known-plaintext; "CO" = ciphertext-only.
   it is worth it depends on the threat: against an adversary who can gather cribs, yes;
   for casual privacy, Rimekey2/rung-1 is already the sweet spot.
 
-### Alphabet-size interaction (THEORY §11, task #41)
-Every row above assumes the 26-letter square. Growing the alphabet trades security surface
-for usability:
-- **Bigger square = slower + more error.** `[a-zA-Z]` (52) or `[a-zA-Z0-9]` (62) roughly
-  doubles/triples cell-scan time and raises look-up-slip rate; this hits the *strip*
-  look-ups hardest, so it penalizes Rimekey2/Rimekey3 more than v1.
-- **Glyph confusion.** `0/O`, `1/I/l`, `5/S`, `2/Z` cause transcription slips at exactly the
-  feedback positions, which then spread across the `{j,j+1,j+2}` window on decrypt. A
-  confusable-pruned alphabet (drop one of each look-alike pair) recovers accuracy at some
-  keyspace cost. Any alphabet expansion should be evaluated **on this same Part A protocol**
-  — the seconds/letter and error-rate deltas are the deciding numbers.
+### Alphabet-size interaction (THEORY §11, task #41 — see `notes/alphabet-expansion.md`)
+Every row above assumes the 26-letter square. The full study (`alphabet-expansion.md`, backed by
+`rocq/theory/Modulus.v` 0-axiom + `cas/37_alphabet_expansion.gp` 24/24) quantifies the trade for
+`m ∈ {26, 32, 52, 62}`; the ergonomic conclusions that feed this frontier:
+- **Bigger square = slower + more error, quadratically.** The tabula recta is `m²` cells:
+  676 (A26) → 1024 (P32) → **2704** (`a-zA-Z`, exactly **4×** A26) → 3844 (`a-zA-Z0-9`, 5.7×).
+  Case *doubles each axis* → **quadruples** the square and roughly doubles column-scan time;
+  this hits the *strip* look-ups hardest, so it penalizes Rimekey2/Rimekey3 more than v1, and
+  breaks the "reconstruct from `m` shifted alphabets" memorizability that is Rimekey's premise.
+- **Case is +1.000 bit/symbol, digits only +0.254** (CAS §4) — and the case bit is real *only if
+  used semantically*: cosmetic (sentence-initial) case barely moves the unigram IoC (0.0653 →
+  0.0591) and is itself predictable structure, whereas semantic 50/50 case ~halves it (→ 0.0326)
+  but still never reaches the `1/52` floor (the `Confusion.v` frequency weakness survives at every
+  `m`). Digits add the *least* entropy.
+- **Glyph confusion — digits are the worst.** `0/O`, `1/I/l`, `2/Z`, `5/S`, `8/B` cause
+  transcription slips at exactly the feedback positions, which then spread across the `{j,j+1,j+2}`
+  window on decrypt. A26 has essentially none; adding case adds `I/l`; adding **digits** adds all
+  the dangerous pairs. So digits cost **more confusion, less entropy, and more square** — a net
+  loss on every axis.
+- **Two ways to grow without paying the case tax:** a **confusable-pruned `m ≈ 32`** (Crockford
+  base32 drops `I L O U`, only a 1.5× square, "any odd multiplier", *fewer* confusables than
+  A26-with-case) for alphanumeric data; or a **figure-shift** (Baudot-style `ESC`/mode toggle) that
+  encodes the occasional capital/digit *inside* the `m = 26` square — keeping the small square, the
+  `26!` keyed alphabet, and the bounded-error window intact (at ~2 symbols per digit, and with a
+  mode-error that is *not* bounded, so use it only when case/digits are rare).
+- **Recommendation for hand use:** keep `m = 26`; figure-shift rare case/digits; reach for a pruned
+  base32 only when the plaintext is naturally alphanumeric; never add digits to the cipher alphabet.
+  Any expansion should still be evaluated **on this same Part A protocol** — seconds/letter and
+  error-rate deltas are the deciding numbers.
 
 ### Frontier conclusion
 **Rimekey2 with a keyword-mixed (non-affine) keyed alphabet — i.e. Rimekey2 = RimekeyNL rung
