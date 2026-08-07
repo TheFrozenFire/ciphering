@@ -3,3 +3,7 @@
 -arg -native-compiler -arg no
 
 Vigenere.v
+Beaufort.v
+Affine.v
+Autokey.v
+Columnar.v
