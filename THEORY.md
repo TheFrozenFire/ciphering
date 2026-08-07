@@ -182,3 +182,54 @@ So the corrected SPN recipe is confusion ∘ **mixing** ∘ transposition — an
 control that shows why the middle term cannot be dropped. Its successor swaps the permutation-only
 diffusion for a Hill-linear or fractionating mix and should reach full avalanche within a few rounds;
 that avalanche bound is the diffusion theorem to prove next (a branch-number / wide-trail argument).
+
+## 8. The deepened axes, and the design constraints for a new cipher
+
+The per-axis deepening (`rocq/theory/*.v`, each 0-axiom and CAS-cross-confirmed) turns the informal
+landscape of §§1–7 into a set of **machine-checked design constraints**: for each classical family we
+proved *both* its algebraic structure and the exact property an attacker exploits, so "what a secure
+cipher must not do" is now a list of theorems, not folklore.
+
+| Axis | Structure proven | Weakness proven (the constraint) | File |
+|---|---|---|---|
+| **Confusion** | shift = cyclic `Z/26` (`orbit_return`: `26/gcd(k,26)`-cycles); affine = `(Z/26)*⋉Z/26`, order 312, shift group inside | a fixed substitution only *relabels* the frequency histogram — same multiset (`subst_histogram_multiset_preserved`) → frequency analysis | `Confusion.v` |
+| **Diffusion** | transposition = `Sym(n)` on positions; multiset-preserving | branch number **1**: one input → one output (`transposition_*`), no spreading → anagramming, and *no avalanche* (Glacis, §7) | `Fractionation.v`, `Cryptanalysis.v` |
+| **Fractionation** | base-`b` coordinate bijection (`from_to_digits`) | *positive* result: branch number **≥ 2** (`diffusion_branch_two`) — the value-mixing transposition lacks | `Fractionation.v` |
+| **Keystream** | one `feedback_roundtrip` over a state machine; senc/Autokey/Gromark are instances | a linear-recurrence (LFG/LFSR) keystream is a *linear map of the seed* (`lfg_raw_linear`) → solvable from `O(L)` output; fixed schedules are periodic (`fixed_sched_kasiski`) → Kasiski | `Keystream.v` |
+| **Secrecy** | OTP is perfectly secret (`otp_perfect_secrecy`, one key per `(m,c)`) | Shannon: `|K| ≥ |M|` (`shannon_short_key_not_secret`); every short-key cipher is non-surjective → not secret | `Secrecy.v` |
+| **Linearity** | affine/Hill are invertible linear maps | two known pairs *pin* the key, with a closed form (`affine_key_determined`/`affine_recover_a`) → known-plaintext | `Cryptanalysis.v` |
+| **Composition** | `spn_roundtrip`: correctness at any depth from one induction | `spn_necessity`: substitution preserves the frequency multiset, transposition preserves the letter multiset — each half transparent to one attack | `CipherTheory.SPNetwork`, `Cryptanalysis.v` |
+
+**The synthesis — a checklist for a new cipher, every item a theorem it must escape:**
+
+1. **Confusion must be nonlinear and data-dependent.** A fixed relabeling is read off the histogram
+   (`subst_histogram_multiset_preserved`); a linear map is solved from two pairs (`affine_key_determined`).
+   So the S-box must be nonlinear (Glacis's `sbox8` is provably non-affine) *and* vary with the key/data.
+2. **Diffusion must mix values, not just move them — branch number ≥ 2.** Pure `Sym(n)` transposition
+   has branch 1 and gives no avalanche (Glacis, `diffusion_output` locality); the mixing must be
+   Hill-linear (`c = A·p`) or fractionating (`diffusion_branch_two`) so one input reaches many outputs.
+3. **Compose them, and iterate.** Neither half alone hides both invariants (`spn_necessity`); the
+   composition must disturb frequency *and* multiset (Nicodemus does). Correctness of the iterated
+   tower is then free (`spn_roundtrip`); the remaining obligation is an *avalanche/wide-trail* bound.
+4. **Keystreams: avoid linear state.** A linear-recurrence generator is solved from its output
+   (`lfg_raw_linear`); a periodic schedule is caught by Kasiski (`fixed_sched_kasiski`). Feedback
+   (self-synchronizing, `feedback_roundtrip`) buys aperiodicity but plaintext-feedback leaks statistics.
+5. **Know where you sit against Shannon.** Perfect secrecy needs `|K| ≥ |M|` (`Secrecy.v`); any usable
+   short key is provably below it, and the structure that makes the key usable is what a cryptanalyst
+   attacks. A design chooses its point on that trade deliberately.
+
+**Two novel-scheme tracks fall out, one per objective function:**
+
+- **Computer track — Glacis's successor.** Glacis is the honest control: nonlinear S-box (✓ constraint 1)
+  but permutation-only diffusion (✗ constraint 2), so avalanche is pinned at 1/8. The fix is exactly
+  constraint 2 — swap the position permutation for a Hill-linear `MixColumns`-style layer or a
+  fractionating layer, giving branch ≥ 2, and prove the avalanche bound. Everything else (round-trip at
+  any depth, key schedule) is already in place.
+- **Hand track — Rimekey (the user's target).** Optimizes the *human* objective (§ pen-and-paper): the
+  tabula recta is provably the group's Cayley table (`tabula_is_mshift`) so a person does zero mental
+  arithmetic; the key self-extends from a memorable primer; and errors self-synchronize
+  (`rimekey_error_resynchronizes`) so human slips stay local. It deliberately accepts constraint-1/2
+  failure (it is linear over `Z/26`, no computer-strength) in exchange for being computable unaided —
+  the best cipher a person can *use*, formally understood. Its next rung is a memorizable nonlinearity
+  (a small S-box or keyed alphabet), trading a little memorability for real strength — the exact
+  frontier the design criteria name.
