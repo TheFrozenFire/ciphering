@@ -11,6 +11,11 @@
 CoqMakefile*
 Makefile.coq*
 
+# Python / uv (SMT track)
+__pycache__/
+*.pyc
+.venv/
+
 # editor / OS
 *~
 .DS_Store
