@@ -27,7 +27,7 @@ The Vigenère family: per-position translation in `Z/26Z`, a schedule `nat → Z
 | **Variant** | `c = p − k` (decrypt-Vigenère as encrypt) | VARIANT | ✅ |
 | **Gronsfeld** | Vigenère, digit key 0–9 | GRONSFELD | ✅ (keyspace 10^L proven) |
 | **Porta / Portax** | reciprocal 13-alphabet table (`Z/13` involution) | PORTA, PORTAX | ✅ Porta (block-swap involution, 13^L keyspace); Portax ⬜ |
-| **Quagmire I–IV** | Vigenère with keyed plaintext/ciphertext alphabets | QUAGMIRE I–IV | ⬜ (needs keyed-alphabet layer) |
+| **Quagmire I–IV** | Vigenère with keyed plaintext/ciphertext alphabets | QUAGMIRE I–IV | ✅ all four (conjugation σ∘shift∘σ⁻¹) |
 | **Nicodemus** | Vigenère then columnar transposition | NICODEMUS | ⬜ (composite: class 1 ∘ 5) |
 | **Slidefair** | Vigenère/digraph hybrid | SLIDEFAIR | ⬜ (bridges 1 & 3) |
 
@@ -48,7 +48,7 @@ The leap from `Z/26` to `Z/26^n` and to matrix groups.
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
 | **Hill** | `c = A·p`, `A ∈ GL(n, Z/26)` — *linear, non-abelian* | (not ACA; archetype) | ✅ 2×2 (det-unit invertibility; SPN linear layer) |
-| **Playfair & squares** | 5×5 keyed square digraph rules; some reciprocal | PLAYFAIR, TWO-SQUARE, FOURSQUARE, TRI-SQUARE, SERIATED PLAYFAIR, BAZERIES | ⬜ (Playfair well-known) |
+| **Playfair & squares** | 5×5 keyed square digraph rules; some reciprocal | PLAYFAIR, TWO-SQUARE, FOURSQUARE, TRI-SQUARE, SERIATED PLAYFAIR, BAZERIES | ✅ Playfair (combinatorial S-box on digraphs); squares ⬜ |
 | **Phillips** | 8 alphabets cycled from one 5×5 block | PHILLIPS, PHILLIPS-RC | ⬜ (esoteric) |
 
 ### 4. Fractionation — split each letter into components, remix, recombine ⭐⭐ (diffusion)
@@ -68,7 +68,7 @@ Pure permutation theory; letters are fixed, only positions move.
 |--------|-----------|-----------|--------|
 | **Columnar family** | keyed column permutation ∈ `Sym(n)` | COMPLETE/INCOMPLETE COLUMNAR, MYSZKOWSKI, AMSCO, NIHILIST TRANSPOSITION, CADENUS | ✅ complete columnar (→ `PermutationCipher`); incomplete/Myszkowski/AMSCO/Cadenus ⬜ |
 | **Geometric** | zigzag / route read-out | RAILFENCE, REDEFENCE, ROUTE, SEQUENCE | ⬜ |
-| **Symmetry-structured** | Grille = rotating stencil (`C4`); Swagman = Latin square | GRILLE, SWAGMAN | ⬜ ⭐ (rotational / Latin-square symmetry) |
+| **Symmetry-structured** | Grille = rotating stencil (`C4`); Swagman = Latin square | GRILLE, SWAGMAN | ✅ (C4/Latin symmetry → valid perm; → `PermutationCipher`) |
 
 ### 6. Keystream & autokey — the frontier toward stream ciphers ⭐⭐
 Relax class 1's *periodic* schedule to a general or self-generating keystream `nat → Z`. This directly
@@ -79,7 +79,24 @@ generalizes `CipherTheory.senc`, and is the closest classical analogue of modern
 | **Autokey** | keystream = primer ‖ plaintext (self-propagating) | AUTOKEY | ✅ ⭐⭐ (feedback keystream) |
 | **Running key** | keystream = long natural-language text | RUNNING KEY | ⬜ ⭐ |
 | **Progressive / Interrupted key** | shift advances each period / restarts on a trigger | PROGRESSIVE KEY, INTERRUPTED KEY | ⬜ |
-| **Gromark / Periodic Gromark** | lagged-Fibonacci PRNG generates the running number key | GROMARK, PERIODIC GROMARK | ⬜ ⭐⭐ (genuine PRNG keystream) |
+| **Gromark / Periodic Gromark** | lagged-Fibonacci PRNG generates the running number key | GROMARK, PERIODIC GROMARK | ✅ Gromark (recurrence proven); Periodic ⬜ |
+
+## Reusable library status (`rocq-proofs`)
+
+Lifted so far, cross-cipher: `CipherTheory` (abstract cipher, abelian translation, modular/stream
+shift, `mapi_from_pointwise_inverse`, `senc_ext`, length lemmas), `PermutationCipher` (Sym(n)
+gather/inverse/roundtrip, `apply_perm_is_permutation`, `nodup_full_covers`),
+`ModularArithmetic.mod_mul_inv_cancel`. Confirmed reuse: Porta/Beaufort → pointwise-inverse;
+Bifid/Grille/Columnar → PermutationCipher; Quagmire → Substitution's keyed-alphabet layer.
+
+**Pending lifts** (each awaits or has just reached its second consumer — "prove twice, then lift"):
+- *Substitution symbol-layer* (`subst_symbol` + both-direction inverse + `inv_index_is_perm`) →
+  `PermutationCipher`/new `AlphabetPermutation.v`. 2nd consumer reached (Quagmire); Nicodemus is the 3rd.
+- *Matrix mod-inverse* (`matrix_mod_inv_cancel`, GL(n,Z/m)) → `MatrixTheory`. Awaits a 2nd matrix cipher.
+- *Fractionation coordinate-split* (`to_digits`/`from_digits` over a Polybius square) → new
+  `Fractionation.v`. Awaits Trifid / Morse (2nd fractionation consumer).
+- *Stateful/feedback schedule* (`step : S → Z → (Z×S)`, one `feedback_roundtrip`) → `CipherTheory`;
+  subsumes `senc` (feedforward) + Autokey (feedback) + Gromark (PRNG). Task #26.
 
 ## Priority order (why this sequence)
 
