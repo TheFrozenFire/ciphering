@@ -28,7 +28,7 @@ The Vigenère family: per-position translation in `Z/26Z`, a schedule `nat → Z
 | **Gronsfeld** | Vigenère, digit key 0–9 | GRONSFELD | ✅ (keyspace 10^L proven) |
 | **Porta / Portax** | reciprocal 13-alphabet table (`Z/13` involution) | PORTA, PORTAX | ✅ Porta (block-swap involution, 13^L keyspace); Portax ⬜ |
 | **Quagmire I–IV** | Vigenère with keyed plaintext/ciphertext alphabets | QUAGMIRE I–IV | ✅ all four (conjugation σ∘shift∘σ⁻¹) |
-| **Nicodemus** | Vigenère then columnar transposition | NICODEMUS | ⬜ (composite: class 1 ∘ 5) |
+| **Nicodemus** | Vigenère then columnar transposition | NICODEMUS | ✅ (SP-network: not-a-permutation ∧ freq-disturbed) |
 | **Slidefair** | Vigenère/digraph hybrid | SLIDEFAIR | ⬜ (bridges 1 & 3) |
 
 ### 2. Monoalphabetic & linear substitution — permutation / units of `Z/26`
@@ -49,7 +49,7 @@ The leap from `Z/26` to `Z/26^n` and to matrix groups.
 |--------|-----------|-----------|--------|
 | **Hill** | `c = A·p`, `A ∈ GL(n, Z/26)` — *linear, non-abelian* | (not ACA; archetype) | ✅ 2×2 (det-unit invertibility; SPN linear layer) |
 | **Playfair & squares** | 5×5 keyed square digraph rules; some reciprocal | PLAYFAIR, TWO-SQUARE, FOURSQUARE, TRI-SQUARE, SERIATED PLAYFAIR, BAZERIES | ✅ Playfair (combinatorial S-box on digraphs); squares ⬜ |
-| **Phillips** | 8 alphabets cycled from one 5×5 block | PHILLIPS, PHILLIPS-RC | ⬜ (esoteric) |
+| **Phillips** | 8 alphabets cycled from one 5×5 block | PHILLIPS, PHILLIPS-RC | ✅ Phillips (8-alphabet orbit via row-swaps); Phillips-RC ⬜ |
 
 ### 4. Fractionation — split each letter into components, remix, recombine ⭐⭐ (diffusion)
 The most interesting class for a novel scheme: this is where *diffusion* lives.
@@ -57,9 +57,9 @@ The most interesting class for a novel scheme: this is where *diffusion* lives.
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
 | **Bifid / Trifid (+ CM, twin, digrafid)** | Polybius coords → transpose → recombine | BIFID, TRIFID, CM BIFID, TWIN BIFID, TWIN TRIFID, DIGRAFID | ✅ Bifid (2n-slot permutation, diffusion); Trifid/variants ⬜ |
-| **Polybius numeric (+ Nihilist add)** | letter → number(s); Nihilist adds a Vigenère key on numbers | NIHILIST SUBSTITUTION, CHECKERBOARD, MONOME-DINOME, TRIDIGITAL, SYLLABARY, GRANDPRÉ | ⬜ ⭐ (bridges 1 & 4) |
+| **Polybius numeric (+ Nihilist add)** | letter → number(s); Nihilist adds a Vigenère key on numbers | NIHILIST SUBSTITUTION, CHECKERBOARD, MONOME-DINOME, TRIDIGITAL, SYLLABARY, GRANDPRÉ | ✅ Polybius+Nihilist (coordinate ∘ keyed (Z,+) — first layered cipher); straddling variants ⬜ |
 | **Morse fractionation** | text → Morse + separators → regroup — *variable-length prefix code* | FRACTIONATED MORSE, MORBIT, POLLUX | ✅ Fractionated Morse (unique-decodability proven); Morbit/Pollux ⬜ |
-| **Position-keyed fractionation** | Ragbaby (word-position shift), Condi | RAGBABY, CONDI | ⬜ (esoteric) |
+| **Position-keyed fractionation** | Ragbaby (word-position shift), Condi | RAGBABY, CONDI | ✅ Ragbaby (text-structure schedule); Condi ⬜ (value-feedback) |
 
 ### 5. Transposition — permute positions, letters unchanged — `Sym(n)` / permutation groups
 Pure permutation theory; letters are fixed, only positions move.
