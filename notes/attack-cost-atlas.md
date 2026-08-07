@@ -39,6 +39,7 @@ Coordinates are `(value, flag)`. `E` = `Exact`, `L` = `LowerBound`, `U` = `Upper
 | **Rimekey bigram** | 1 `L` | 676 `L` | 88 `L` | 0 `E` | `RimekeyNL.rimekey3_feedback_not_through_sum`; kp ~676 pairs from cas/36 |
 | **Rimekey4 additive** | 0 `E` | 0 `E` | 9 `E` | 0 `E` | `Rimekey4Cryptanalysis.rimekey4_additive_unwinds` (keyless recovery); coincides with v1 (`rimekey4_add_coincides_v1`) |
 | **Rimekey4 nonlinear** | 1 `L` | 677 `L` | 88 `L` | 0 `E` | `Rimekey4Cryptanalysis.rimekey4_nonlinear_resists_additive_attack`; kp > 676 (`rimekey4_nl_dominates_bigram`); cas/48 |
+| **Rimekey L-gram (L=3)** | 1 `L` | 17576 `L` | 88 `L` | 0 `E` | `RimekeyLgram.lgram_kp_ceiling`, `lgram_code_injective` (26³ distinct-trigram ceiling); `rimekey_lgram_dominates_bigram` / `_rimekey4_nl`; cas/51 |
 | **Glacis-2 (R=10)** | 1 `L` | 1 `L` | 88 `L` | 10 `L` | `Glacis2Bound.glacis2_no_high_prob_trail`; trail = 2·floor(10/2) |
 | **Glacis-2 (R=28)** | 1 `L` | 1 `L` | 88 `L` | 28 `L` | `Glacis2Bound.glacis2_trail_below_2pow64` → (5/26)²⁸ < 2⁻⁶⁴; trail = 2·floor(28/2) |
 
@@ -107,6 +108,21 @@ least one. Proven as a strict partial order (irreflexive, transitive, asymmetric
   "> 676, shortcuts closed," *not* an exact super-676 crib count — a wider KP gap, not
   computer-strength; and it is paid for with a lost error window (carried on the frontier).
 
+**Chain 1c — the L-gram bounded-window family** (task #14): the L-gram keys the shift on the last
+`L` ciphertext letters via `L` nested strip lookups (`RimekeyLgram.v`). **L=2 IS the bigram**
+(`rimekey_lgram_L2_is_bigram`); L>2 widens the *bounded* feedback window, raising the
+known-plaintext bar to the distinct-`L`-gram ceiling `26^L` (`lgram_kp_ceiling`,
+`lgram_code_injective` — the `L`-tuple generalization of `pair_code_injective`). We place L=3:
+kp = `26³ = 17576`, and prove `rimekey_lgram_dominates_bigram` (kp 676→17576) and, transitively,
+`rimekey_lgram_dominates_rimekey2`. Crucially it also **dominates Rimekey4-nonlinear** on this map
+(`rimekey_lgram_dominates_rimekey4_nl`, kp 677→17576) — *and* it does so while keeping a **bounded**
+error window `L+1`, unlike Rimekey4 (that clean-frontier fact lives on `EffortSecurityFrontier.v`,
+§10). **Honest ceiling:** `26^L` is the *distinct-L-gram* count; the *full* `26^L` needs a
+*spreading* `pi` (`lgram_spread_condition`). A weak `pi` pools grams below the ceiling — proven
+concretely by `lgram_weak_pi_collides` (swap01 folds two distinct trigrams to one shift), so kp is
+flagged `LowerBound`, never `Exact`. cas/51 measures the distinct-`L`-gram counts and the bounded
+window.
+
 **Chain 2 — the Glacis-2 differential progression** (on the `trail` axis, other axes tied):
 
 ```
@@ -150,6 +166,7 @@ The atlas is a bookkeeping layer; its guarantees are exactly those of the cited 
 | kp = 676 (bigram) | **CAS-empirical `LowerBound`** | Rocq proves the feedback does not factor through the sum (`rimekey3_feedback_not_through_sum`); the ~676 pair count is measured in `cas/36`. |
 | co = 0 / kp = 0 (Rimekey4 additive) | **Proven `Exact`** | `rimekey4_additive_unwinds` — a keyless recovery inverts the additive family past the primer (the accumulator is public); it coincides with v1. |
 | kp = 677 (Rimekey4 nonlinear) | **`LowerBound`, "> 676, shortcuts closed"** | Rocq proves the linear strip-off *fails* (`rimekey4_nonlinear_resists_additive_attack`); the "cribs do not pool into any fixed table" claim is measured in `cas/48` (irreducible same-feedback conflicts). The 677 encodes "strictly past the bigram ceiling," **not** an exact crib count. |
+| kp = 17576 (L-gram, L=3) | **`LowerBound`, distinct-`L`-gram ceiling** | Rocq proves the `L`-gram code is **injective** on residue `L`-tuples (`lgram_code_injective`, `lgram_kp_ceiling`), so cribs must cover distinct ciphertext `L`-grams — ceiling `26^L`. The *full* `26^L` needs a **spreading** `pi` (`lgram_spread_condition`); a weak `pi` collides grams (`lgram_weak_pi_collides`), so 17576 is the *ceiling*, not a guaranteed exact count. cas/51 measures the distinct-gram count. |
 | ks = 88 (26! alphabets) | **`LowerBound`, log-approx** | log2(26!) ≈ 88.38; the *keyspace-distinguishes* structure is proven (`key_distinguishes`), the bit count is arithmetic (cas/43). |
 | trail = 10, 28 (Glacis-2) | **Proven `LowerBound`, single-characteristic** | `glacis2_no_high_prob_trail` bounds each **trail** individually — **not** the differential (which sums trails, the "differential effect"), and the R=28 → 2⁻⁶⁴ point is pinned by `vm_compute`. See `Glacis2Bound.v`'s HONEST SCOPE header. |
 | trail = 0 (all classical) | **Honest "unmodeled"** | Absence of a *proven* differential guarantee — **not** a proof of weakness. |

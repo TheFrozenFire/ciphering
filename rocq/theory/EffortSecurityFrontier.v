@@ -136,6 +136,18 @@ Definition E_rimekey4_add : EffortCost :=
 Definition E_rimekey4_nl : EffortCost :=
   mkEffortCost tag_rimekey4_nl 4 88 unbounded_window.
 
+(** *** The L-gram family (RimekeyLgram) — WIDER bounded window, KP up, self-sync KEPT.
+
+    The L-gram ([RimekeyLgram.v]) generalizes the bigram to lookback-[L]: [L] nested strip lookups
+    on the last [L] ciphertext letters.  For L=3 the operator does [L = 3] strip reads (so
+    [lookups = 2 + L = 5], one more than the bigram's 4), carries the SAME single keyed alphabet
+    ([memload = 88]), and — crucially — keeps a PROVEN BOUNDED error window of [L + 1 = 4]
+    ([RimekeyLgram.rimekey_lgram_error_resynchronizes]: resync at [j + L + 1]).  This is the whole
+    point: it climbs the KP axis (trigram ceiling [26^3 = 17576]) WITHOUT the unbounded-window
+    collapse Rimekey4 paid.  Contrast [E_rimekey4_nl] ([unbounded_window = 1000]) with this [4]. *)
+Definition E_rimekey_lgram : EffortCost :=
+  mkEffortCost tag_rimekey_lgram 5 88 4.
+
 (** Vigenere reference — 1 square lookup, a short repeating key (model as ~10 bits, a few
     letters), and a 1-wide error window (memoryless: a slip stays in its own column). *)
 Definition E_vigenere : EffortCost :=
@@ -166,6 +178,7 @@ Definition P_rimekey_nonaff : Point := mkPoint E_rimekey_nonaff C_rimekey_nonaff
 Definition P_rimekey_bigram : Point := mkPoint E_rimekey_bigram C_rimekey_bigram.
 Definition P_rimekey4_add   : Point := mkPoint E_rimekey4_add   C_rimekey4_add.
 Definition P_rimekey4_nl    : Point := mkPoint E_rimekey4_nl    C_rimekey4_nl.
+Definition P_rimekey_lgram  : Point := mkPoint E_rimekey_lgram  C_rimekey_lgram.
 Definition P_vigenere       : Point := mkPoint E_vigenere       C_caesar.
 
 (** OTP security tuple: unbreakable ciphertext-only AND known-plaintext (perfect secrecy at the
@@ -592,4 +605,99 @@ Proof.
   split.
   - unfold err_window, E_rimekey_bigram, E_rimekey4_nl, unbounded_window. simpl. lia.
   - unfold kp, C_rimekey_bigram, C_rimekey4_nl, co. simpl. lia.
+Qed.
+
+(** ** 10. THE L-GRAM FRONTIER VERDICT — the CLEAN Pareto point Rimekey4 was not.
+
+    The L-gram (L=3, [RimekeyLgram.v]) is the direct answer to the Rimekey4 verdict of section 9:
+    it reaches HIGHER known-plaintext resistance than BOTH the bigram AND Rimekey4-nonlinear
+    (trigram ceiling [26^3 = 17576] vs 676 vs 677) — but, unlike Rimekey4, WITHOUT losing self-
+    synchronization: its error window is a PROVEN BOUNDED [L + 1 = 4]
+    ([RimekeyLgram.rimekey_lgram_error_resynchronizes]), not the unbounded 1000 sentinel.  We read
+    this off the plane. *)
+
+(** *** 10a. The L-gram Pareto-DOMINATES Rimekey4-nonlinear — the headline.
+
+    Rimekey4-nonlinear pays for its KP gain with a blown-open window (1000).  The L-gram reaches a
+    STRICTLY HIGHER KP (17576 > 677) with a BOUNDED window (4 < 1000) and the SAME memory (88).  It
+    costs +1 lookup (5 vs 4) — but the error window improvement dominates: on the effort axis, the
+    L-gram's window (4) beats Rimekey4's (1000), and lookups... are HIGHER (5 > 4), so [effort_leq]
+    does NOT hold on lookups.  Hence the honest verdict is that the L-gram does NOT Pareto-dominate
+    Rimekey4 on the effort axis alone (it spends a lookup) — BUT the security dominance is strict and
+    the window is bounded, so on the (effort, security) plane they are INCOMPARABLE only through the
+    single extra lookup, while the L-gram STRICTLY beats Rimekey4 on BOTH security (kp) AND
+    robustness (err_window).  We prove exactly this honest picture. *)
+
+(** The L-gram is strictly better than Rimekey4-nonlinear on the two axes that matter — KP security
+    and error-window robustness — tying on memory, at the price of ONE extra lookup. *)
+Theorem lgram_beats_rimekey4_nl_on_security_and_robustness :
+  (kp C_rimekey4_nl < kp C_rimekey_lgram)%nat /\               (* strictly more KP-secure *)
+  (err_window E_rimekey_lgram < err_window E_rimekey4_nl)%nat /\ (* strictly more robust (4 < 1000) *)
+  (memload E_rimekey_lgram = memload E_rimekey4_nl) /\          (* same memory *)
+  (lookups E_rimekey4_nl < lookups E_rimekey_lgram)%nat.        (* the honest cost: +1 lookup *)
+Proof.
+  unfold kp, err_window, memload, lookups,
+    C_rimekey4_nl, C_rimekey_lgram, E_rimekey_lgram, E_rimekey4_nl, unbounded_window, co.
+  simpl. repeat split; apply Nat.ltb_lt || apply Nat.eqb_eq || idtac;
+    try (apply Nat.ltb_lt; vm_compute; reflexivity); vm_compute; reflexivity.
+Qed.
+
+(** Rimekey4-nonlinear does NOT Pareto-dominate the L-gram (the L-gram is strictly more secure and
+    strictly more robust) — so Rimekey4 is now itself an INFERIOR point wherever the L-gram is
+    available: the bounded-window family strictly out-classes the self-modifying one on the two
+    axes it was supposed to win, keeping self-sync into the bargain. *)
+Theorem rimekey4_nl_not_pareto_dominates_lgram :
+  ~ pareto_dominates P_rimekey4_nl P_rimekey_lgram.
+Proof.
+  intros [Heff _]. unfold effort_leq, eff, P_rimekey4_nl, P_rimekey_lgram,
+    E_rimekey4_nl, E_rimekey_lgram, err_window, memload, lookups, unbounded_window in Heff.
+  simpl in Heff. lia.
+Qed.
+
+(** *** 10b. The L-gram vs the bigram — a DISTINCT, tunable frontier point (Pareto-incomparable).
+
+    Widening [L] from 2 (bigram) to 3 (L-gram) buys KP (676 -> 17576) at +1 lookup (4 -> 5) and
+    +1 window (3 -> 4).  So neither Pareto-dominates the other: the bigram is cheaper/more robust,
+    the L-gram is more secure.  The L-gram is thus a NEW point ON the frontier — the [L] parameter
+    traces a tunable curve, each rung Pareto-incomparable to its neighbor, exactly like the rest of
+    the ladder (v1 -> Rimekey2 -> bigram). *)
+Theorem lgram_bigram_pareto_incomparable :
+  ~ pareto_dominates P_rimekey_lgram P_rimekey_bigram /\
+  ~ pareto_dominates P_rimekey_bigram P_rimekey_lgram.
+Proof.
+  split.
+  - (* L-gram does not dominate bigram: effort_leq fails (5 lookups > 4, window 4 > 3) *)
+    intros [Heff _]. unfold effort_leq, eff, P_rimekey_lgram, P_rimekey_bigram,
+      E_rimekey_lgram, E_rimekey_bigram, lookups, memload, err_window in Heff.
+    simpl in Heff. lia.
+  - (* bigram does not dominate L-gram: security weak-dominance fails (kp 676 < 17576) *)
+    intros [_ [Hsec _]]. unfold weakly_dominates, sec, P_rimekey_bigram, P_rimekey_lgram,
+      C_rimekey_bigram, C_rimekey_lgram, co, kp, ks, trail in Hsec. simpl in Hsec.
+    destruct Hsec as [_ [Hkp _]]. apply Nat.leb_le in Hkp. vm_compute in Hkp. discriminate.
+Qed.
+
+(** *** 10c. The consolidated L-gram verdict, one theorem — the CLEAN Pareto point.
+
+    (i) The L-gram strictly out-secures AND out-robusts Rimekey4-nonlinear (its window is bounded,
+    Rimekey4's is not), so Rimekey4 does not dominate it; (ii) it is Pareto-incomparable to the
+    bigram (a distinct tunable rung); (iii) the DECISIVE contrast with section 9: the L-gram's KP
+    gain comes with a BOUNDED window ([4]), whereas Rimekey4's came with an UNBOUNDED one ([1000]).
+    So the L-gram is the frontier point that gets the KP resistance Rimekey4 chased WITHOUT the
+    self-sync sacrifice — a clean Pareto climb, not a trade. *)
+Theorem lgram_frontier_verdict :
+  ~ pareto_dominates P_rimekey4_nl P_rimekey_lgram /\        (* Rimekey4 does NOT dominate the L-gram *)
+  ~ pareto_dominates P_rimekey_lgram P_rimekey_bigram /\     (* L-gram/bigram incomparable... *)
+  ~ pareto_dominates P_rimekey_bigram P_rimekey_lgram /\     (* ...a distinct tunable rung *)
+  (* the decisive contrast: the L-gram keeps a BOUNDED window while Rimekey4 lost it *)
+  (err_window E_rimekey_lgram < err_window E_rimekey4_nl)%nat /\
+  (* while STILL out-securing Rimekey4 on KP *)
+  (kp C_rimekey4_nl < kp C_rimekey_lgram)%nat.
+Proof.
+  split; [ exact rimekey4_nl_not_pareto_dominates_lgram | ].
+  split; [ exact (proj1 lgram_bigram_pareto_incomparable) | ].
+  split; [ exact (proj2 lgram_bigram_pareto_incomparable) | ].
+  split.
+  - unfold err_window, E_rimekey_lgram, E_rimekey4_nl, unbounded_window. simpl. lia.
+  - unfold kp, C_rimekey4_nl, C_rimekey_lgram, co. simpl.
+    apply Nat.ltb_lt; vm_compute; reflexivity.
 Qed.

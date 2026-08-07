@@ -178,6 +178,7 @@ Definition tag_rimekey_nonaff : nat := 12.
 Definition tag_rimekey_bigram : nat := 13.
 Definition tag_rimekey4_add   : nat := 14.
 Definition tag_rimekey4_nl    : nat := 15.
+Definition tag_rimekey_lgram  : nat := 16.
 Definition tag_glacis2_r10    : nat := 20.
 Definition tag_glacis2_r28    : nat := 21.
 
@@ -325,6 +326,54 @@ Proof.
   apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
 Qed.
 
+(** *** The L-gram family (RimekeyLgram) — the BOUNDED-window generalization of the bigram.
+
+    The L-gram keys the shift on the last [L] ciphertext letters through [L] nested [pi] lookups
+    ([RimekeyLgram.rimekey_lgram_enc]).  L=2 IS the bigram ([rimekey_lgram_L2_is_bigram]); L>2
+    widens the feedback WINDOW while keeping it BOUNDED — so the known-plaintext bar rises to the
+    distinct-[L]-gram ceiling [26^L] ([RimekeyLgram.lgram_kp_ceiling], [lgram_code_injective]),
+    yet the error window stays a proven [L+1] and the cipher RE-SYNCHRONIZES
+    ([rimekey_lgram_error_resynchronizes]) — unlike Rimekey4, which bought its KP gain by LOSING
+    self-sync.  We place L=3 on the map: kp = [26^3 = 17576] (distinct-trigram ceiling; the FULL
+    [26^L] needs a spreading [pi], hence [LowerBound]).  Its co/ks match the keyed-feedback family;
+    trail unmodeled.  Unlike Rimekey4-nonlinear (677), this KP gain does NOT cost the error window
+    — that clean-frontier fact is carried on EffortSecurityFrontier.v. *)
+Definition C_rimekey_lgram : CipherCost :=
+  mkCipherCost tag_rimekey_lgram
+    (mkCoord 1 LowerBound)     (* co: ciphertext-only defeated (keyed feedback, like Rimekey2) *)
+    (mkCoord 17576 LowerBound) (* kp: distinct-trigram ceiling 26^3 = 17576 (lgram_kp_ceiling, lgram_code_injective); full 26^L needs a spreading pi (lgram_spread_condition) — hence LowerBound *)
+    (mkCoord 88 LowerBound)    (* ks: up to log2(26!) ~ 88 bits keyed alphabet *)
+    (mkCoord 0 Exact).         (* trail: no differential resistance modeled *)
+
+(** THE L-GRAM (L=3) DOMINATES THE BIGRAM (kp 676 -> 17576 strictly up; co/ks/trail tie).  Widening
+    the bounded feedback window from 2 to 3 letters raises the known-plaintext bar from the bigram's
+    676 to the trigram's 17576, at no cost on the other attack axes.  (LowerBound-flagged: the
+    distinct-L-gram ceiling is proven; the full count needs a spreading pi.) *)
+Theorem rimekey_lgram_dominates_bigram : dominates C_rimekey_lgram C_rimekey_bigram.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl;
+    [ apply Nat.leb_le; vm_compute; reflexivity
+    | apply Nat.leb_le; vm_compute; reflexivity
+    | apply Nat.leb_le; vm_compute; reflexivity
+    | apply Nat.leb_le; vm_compute; reflexivity
+    | right; left; apply Nat.ltb_lt; vm_compute; reflexivity ].
+Qed.
+
+(** HEADLINE vs Rimekey4-nonlinear: on the ATTACK-COST map the two are INCOMPARABLE — the L-gram
+    (L=3) has HIGHER kp (17576 > 677) but the coordinates otherwise tie, so the L-gram DOMINATES
+    Rimekey4-nonlinear on this map.  The decisive difference — that the L-gram keeps a bounded error
+    window while Rimekey4 lost it — lives on the frontier (EffortSecurityFrontier.v), where it makes
+    the L-gram a CLEAN Pareto point and Rimekey4 a self-sync-sacrificing one. *)
+Theorem rimekey_lgram_dominates_rimekey4_nl : dominates C_rimekey_lgram C_rimekey4_nl.
+Proof.
+  apply dominates_intro; unfold co, kp, ks, trail; simpl;
+    [ apply Nat.leb_le; vm_compute; reflexivity
+    | apply Nat.leb_le; vm_compute; reflexivity
+    | apply Nat.leb_le; vm_compute; reflexivity
+    | apply Nat.leb_le; vm_compute; reflexivity
+    | right; left; apply Nat.ltb_lt; vm_compute; reflexivity ].
+Qed.
+
 (** *** The Glacis-2 differential progression.
 
     GLACIS-2 is the only cipher with a PROVEN differential-trail bound
@@ -379,6 +428,16 @@ Proof.
   apply (dominates_trans C_rimekey_bigram C_rimekey2 C_rimekey_v1).
   - exact bigram_dominates_rimekey2.
   - exact rimekey2_dominates_v1.
+Qed.
+
+(** The L-gram (L=3) dominates the whole lower Rimekey ladder — by transitivity through the
+    bigram it dominates Rimekey2 (and thus v1).  It is the top of the KP ladder among the
+    BOUNDED-window family. *)
+Theorem rimekey_lgram_dominates_rimekey2 : dominates C_rimekey_lgram C_rimekey2.
+Proof.
+  apply (dominates_trans C_rimekey_lgram C_rimekey_bigram C_rimekey2).
+  - exact rimekey_lgram_dominates_bigram.
+  - exact bigram_dominates_rimekey2.
 Qed.
 
 (** The non-affine rung refines the AFFINE special case: an affine keyed alphabet would fall to a

@@ -45,3 +45,4 @@ theory/UnicityDistance.v
 theory/Rimekey4.v
 theory/Rimekey4Cryptanalysis.v
 theory/RimekeyFigShift.v
+theory/RimekeyLgram.v

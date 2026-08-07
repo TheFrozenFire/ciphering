@@ -88,6 +88,7 @@ differential-trail exponent — bigger is better on every one).
 | **Rimekey bigram** | 4 | 88 | 3 | 1 | 676 | 88 | 0 | **Pareto-optimal** (buys the KP bar for +1 lookup) |
 | **Rimekey4 additive** | 4 | 9 | 1000\* | 0 | 0 | 9 | 0 | **DOMINATED by v1** (keyless-broken, yet costs +2 lookups and a blown-open window) |
 | **Rimekey4 nonlinear** | 4 | 88 | 1000\* | 1 | 677 | 88 | 0 | **Pareto-optimal but at a robustness cost** (widest KP bar; error window collapsed) |
+| **Rimekey L-gram (L=3)** | 5 | 88 | 4 | 1 | 17576 | 88 | 0 | **Pareto-optimal — the CLEAN KP climb** (highest KP, `err_window` stays a *proven* bounded `L+1 = 4`; +1 lookup over the bigram) |
 
 \* sentinel values for the OTP: a message-length key is unbounded memory and perfect secrecy is
 un-broken ciphertext-only / known-plaintext; capped to a large `nat` (1000) to keep the record
@@ -99,7 +100,10 @@ unbounded window. **These are modeling placements**, flagged in the Rocq file an
 Smaller `err_window` is better; the Rimekey family's **3** is a *proven* window
 (`{j, j+1, j+2}` then resync — `HandCipher.rimekey_error_prefix_unaffected` +
 `rimekey_error_resynchronizes`), the only effort coordinate that is a theorem rather than a model.
-Memoryless references (Vigenere/OTP, no feedback) have window **1**.
+Memoryless references (Vigenere/OTP, no feedback) have window **1**. The **L-gram** generalizes the
+proven window to **`L+1`** (`RimekeyLgram.rimekey_lgram_error_prefix_unaffected` +
+`rimekey_lgram_error_resynchronizes`: a slip is confined to `{j,…,j+L}` and resyncs at `j+L+1`) — so
+its `err_window = 4` at L=3 is *proven*, not a sentinel, which is the whole point of the family.
 
 ## The Rimekey ladder CLIMBS the frontier — each rung is +1 lookup for a named attack closed
 
@@ -213,6 +217,33 @@ Rimekey4 only when the threat model prioritizes known-plaintext resistance *and*
 enough that an unbounded error window is acceptable (no garbled-symbol resync). For hand use on a noisy
 channel, the bigram's bounded 3-wide window is the more robust choice at a slightly lower KP bar.
 
+## The L-gram frontier verdict — the CLEAN Pareto point Rimekey4 was not (task #14)
+
+The **L-gram** (`RimekeyLgram.v`) answers the Rimekey4 verdict directly: it reaches the KP resistance
+Rimekey4 chased **without** paying with self-synchronization. It keys the shift on the last `L`
+ciphertext letters through `L` nested strip lookups — a *bounded but wider* window — so a slip is
+confined to `{j,…,j+L}` (width `L+1`) and the cipher **resyncs** (`rimekey_lgram_error_resynchronizes`).
+
+At L=3 it sits at `(lookups 5, memload 88, err_window 4)` on the effort axis and kp `26³ = 17576` on
+security. The plane reads:
+
+- **L-gram out-secures AND out-robusts Rimekey4-nonlinear.** kp `677 → 17576`
+  (`rimekey_lgram_dominates_rimekey4_nl` on the attack map), AND `err_window 4 < 1000`
+  (`lgram_beats_rimekey4_nl_on_security_and_robustness`) — strictly better on the two axes Rimekey4
+  was supposed to win, tying on memory, at the honest cost of **+1 lookup** (5 vs 4). So Rimekey4 does
+  **not** Pareto-dominate the L-gram (`rimekey4_nl_not_pareto_dominates_lgram`): the bounded-window
+  family out-classes the self-modifying one.
+- **L-gram vs bigram — a distinct, tunable frontier point.** Widening `L` from 2 (bigram) to 3 buys
+  kp `676 → 17576` at +1 lookup (4→5) and +1 window (3→4). Neither dominates the other
+  (`lgram_bigram_pareto_incomparable`): the bigram is cheaper/more robust, the L-gram more secure. The
+  `L` parameter thus traces a **tunable curve**, each rung Pareto-incomparable to its neighbor — the
+  same shape as v1 → Rimekey2 → bigram, now extended.
+- **The decisive contrast** (`lgram_frontier_verdict`): the L-gram's KP climb comes with a **proven
+  bounded** window (`4`), whereas Rimekey4's came with an **unbounded** one (`1000`). This is a *clean*
+  Pareto climb — the KP resistance without the self-sync sacrifice. The residual honest cost is
+  hand-effort (`L` nested lookups; the ceiling on `L` a human can sustain is task #15) and the honest
+  KP caveat (the full `26^L` needs a spreading `pi`, `lgram_spread_condition`).
+
 ## Honest caveats — what is proven vs modeled (CLAUDE.md #5)
 
 The effort tuple is a **stated abstraction**, not a measured quantity. Per coordinate:
@@ -220,6 +251,7 @@ The effort tuple is a **stated abstraction**, not a measured quantity. Per coord
 | Coordinate | Status | Note |
 |---|---|---|
 | `err_window = 3` (Rimekey family) | **Proven** | The `{j,j+1,j+2}`-then-resync window is a Rocq theorem (`rimekey_error_prefix_unaffected` / `_resynchronizes`). The one effort coordinate that is a theorem. |
+| `err_window = 4` (L-gram, L=3) | **Proven** | The `{j,…,j+L}`-then-resync-at-`j+L+1` window is a Rocq theorem (`rimekey_lgram_error_prefix_unaffected` / `_resynchronizes`), the `L`-generalization of the above — `L+1 = 4` at L=3. Also *proven*, not a model. |
 | `lookups` (2 / 3 / 3 / 4 / 1 / 1) | **Modeled integer, now with a SIMULATED timing/error backing** | The integer is a count of cell reads in the *written-out procedure* (worked-examples §§1,4,6). It is no longer *only* modeled: `usability/sim_usability.py` (+ `cas/49_usability.gp`) attaches **SIMULATED seconds/symbol and error/symbol** (table above) from stated inputs — a defensible estimate, still not a live human trial. `notes/rimekey-usability.md` Part A is the protocol to run for a true measurement; Part A′ holds the simulated numbers. |
 | `memload` (9 / 88 / …) | **Modeled** (reuses atlas `ks`) | Same part-empirical bit counts as the atlas keyspace axis (log2 26²≈9, log2 26!≈88). |
 | OTP `memload = 1000`, security `= 1000` | **Modeling cap / placement** | A message-length key is unbounded and perfect secrecy is un-broken; capped to a large `nat` sentinel to anchor the top-security / unbounded-memory corner. Not a claim that OTP effort/security "= 1000". |

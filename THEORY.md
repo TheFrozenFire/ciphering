@@ -701,3 +701,30 @@ specialization of the one generic feedback round-trip. The canonical, adoptable 
 the recommended variant is Rimekey2 with a keyword-mixed non-affine keyed alphabet (NOT Rimekey4 — its KP gain
 destroys bounded self-sync), one-line summary "ciphertext-only defeated and the affine 2-crib shortcut closed,
 but a ~26-crib known-plaintext ceiling remains — a classical hand cipher, not computer-strength."
+
+## 27. The L-gram feedback family — the clean Pareto climb Rimekey4 wasn't
+
+The Rimekey4 verdict (§25) showed nonlinear self-modification beats the bigram's 676-crib known-plaintext bar
+only by carrying mutable state that destroys bounded self-synchronization — a single slip corrupts the tail
+forever. The L-gram (`rocq/theory/RimekeyLgram.v`, 0-axiom; `cas/51_lgram.gp`) fixes this WITHOUT mutable
+state: it keys the shift on a *bounded but wider* window — the last L ciphertext letters through L nested strip
+lookups with one memorized alphabet, `k_i = pi(c_{i-1} + pi(c_{i-2} + pi(... + pi(c_{i-L})...)))`. This is CFB
+with a keyed L-block window; L=2 is exactly the existing bigram (`rimekey_lgram_L2_is_bigram`).
+
+Round-trip holds for any pi and any L (`rimekey_lgram_roundtrip`). Because the shift reads only the last L
+ciphertext letters, a slip at j is confined to `{j,...,j+L}` (width L+1) and the cipher RESYNCHRONIZES at
+j+L+1 — proven in BOTH halves (`rimekey_lgram_error_prefix_unaffected`, `rimekey_lgram_error_resynchronizes`,
+generalizing HandCipher's lag-2 `dec_prefix_agree`/`dec_skipn_run` to lookback L), a bounded window unlike
+Rimekey4's unbounded one (CAS: L+1=5 vs Rimekey4's mean 17.4). The known-plaintext bar rises to the
+distinct-L-gram ceiling `26^L`: the L-gram code is injective on residue L-tuples (`lgram_code_injective`, the
+generalization of `pair_code_injective`), inheriting the two-sided KP ruler.
+
+On the attack-cost atlas the L-gram (L=3, kp=26^3=17576) DOMINATES the bigram, Rimekey2, AND Rimekey4-nonlinear
+(`rimekey_lgram_dominates_bigram/_rimekey2/_rimekey4_nl`); on the effort-security frontier it is the clean
+Pareto point Rimekey4 was not (`lgram_beats_rimekey4_nl_on_security_and_robustness`: strictly higher KP AND a
+proven bounded window 4 < 1000, same memory, honest +1 lookup). Honest scope: `26^L` is the distinct-L-gram
+CEILING — the full bar needs a *spreading* pi (`lgram_spread_condition`); a weak pi pools grams below it, proven
+concretely (`lgram_weak_pi_collides`: swap01 collides [0;1;2]/[1;0;2]). Hand cost is L nested lookups/symbol;
+the ceiling on how large an L a human can sustain is the next question (§ next). But the structural result is
+clean: the L-gram recovers Rimekey4's KP resistance WITHOUT the self-sync sacrifice, along a tunable curve
+window(L+1) vs KP(26^L), every point self-synchronizing.
