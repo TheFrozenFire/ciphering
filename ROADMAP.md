@@ -26,7 +26,7 @@ The Vigenère family: per-position translation in `Z/26Z`, a schedule `nat → Z
 | **Beaufort** | `c = k − p` — *reciprocal / involution* | BEAUFORT | ✅ (self-inverse; `E_k = T_k∘ν`) |
 | **Variant** | `c = p − k` (decrypt-Vigenère as encrypt) | VARIANT | ✅ |
 | **Gronsfeld** | Vigenère, digit key 0–9 | GRONSFELD | ✅ (keyspace 10^L proven) |
-| **Porta / Portax** | reciprocal 13-alphabet table (`Z/13` involution) | PORTA, PORTAX | ⬜ ⭐ (13-structure inside 26) |
+| **Porta / Portax** | reciprocal 13-alphabet table (`Z/13` involution) | PORTA, PORTAX | ✅ Porta (block-swap involution, 13^L keyspace); Portax ⬜ |
 | **Quagmire I–IV** | Vigenère with keyed plaintext/ciphertext alphabets | QUAGMIRE I–IV | ⬜ (needs keyed-alphabet layer) |
 | **Nicodemus** | Vigenère then columnar transposition | NICODEMUS | ⬜ (composite: class 1 ∘ 5) |
 | **Slidefair** | Vigenère/digraph hybrid | SLIDEFAIR | ⬜ (bridges 1 & 3) |
@@ -36,7 +36,7 @@ A single permutation of the alphabet; the *linear* ones expose multiplication th
 
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
-| **Simple / keyed substitution** | arbitrary permutation ∈ `Sym(26)`; keyword alphabet | KEY PHRASE, HEADLINES, NUMBERED KEY (sub), NULL | ⬜ (foundational) |
+| **Simple / keyed substitution** | arbitrary permutation ∈ `Sym(26)`; keyword alphabet | KEY PHRASE, HEADLINES, NUMBERED KEY (sub), NULL | ✅ (Sym(26) on alphabet, dual to transposition) |
 | **Affine / Atbash** | `c = a·p + b`, `gcd(a,26)=1` — *units group* `(Z/26)*` | (not ACA; archetype) | ✅ ⭐ (units `(Z/26)*⋉(Z/26,+)`) |
 | **Homophonic** | one→many, flattens frequency | HOMOPHONIC | ⬜ ⭐ (secrecy connection) |
 | **Baconian** | letter → 5-bit codeword | BACONIAN | ⬜ (injective bit-encoding) |
@@ -47,7 +47,7 @@ The leap from `Z/26` to `Z/26^n` and to matrix groups.
 
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
-| **Hill** | `c = A·p`, `A ∈ GL(n, Z/26)` — *linear, non-abelian* | (not ACA; archetype) | ⬜ ⭐ (reuse `MatrixTheory`) |
+| **Hill** | `c = A·p`, `A ∈ GL(n, Z/26)` — *linear, non-abelian* | (not ACA; archetype) | ✅ 2×2 (det-unit invertibility; SPN linear layer) |
 | **Playfair & squares** | 5×5 keyed square digraph rules; some reciprocal | PLAYFAIR, TWO-SQUARE, FOURSQUARE, TRI-SQUARE, SERIATED PLAYFAIR, BAZERIES | ⬜ (Playfair well-known) |
 | **Phillips** | 8 alphabets cycled from one 5×5 block | PHILLIPS, PHILLIPS-RC | ⬜ (esoteric) |
 
@@ -56,7 +56,7 @@ The most interesting class for a novel scheme: this is where *diffusion* lives.
 
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
-| **Bifid / Trifid (+ CM, twin, digrafid)** | Polybius coords → transpose → recombine | BIFID, TRIFID, CM BIFID, TWIN BIFID, TWIN TRIFID, DIGRAFID | ⬜ ⭐⭐ |
+| **Bifid / Trifid (+ CM, twin, digrafid)** | Polybius coords → transpose → recombine | BIFID, TRIFID, CM BIFID, TWIN BIFID, TWIN TRIFID, DIGRAFID | ✅ Bifid (2n-slot permutation, diffusion); Trifid/variants ⬜ |
 | **Polybius numeric (+ Nihilist add)** | letter → number(s); Nihilist adds a Vigenère key on numbers | NIHILIST SUBSTITUTION, CHECKERBOARD, MONOME-DINOME, TRIDIGITAL, SYLLABARY, GRANDPRÉ | ⬜ ⭐ (bridges 1 & 4) |
 | **Morse fractionation** | text → Morse + separators → regroup — *variable-length prefix code* | FRACTIONATED MORSE, MORBIT, POLLUX | ⬜ ⭐ (non-uniform coding) |
 | **Position-keyed fractionation** | Ragbaby (word-position shift), Condi | RAGBABY, CONDI | ⬜ (esoteric) |
