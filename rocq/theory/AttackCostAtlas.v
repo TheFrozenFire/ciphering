@@ -234,8 +234,8 @@ Definition C_rimekey_v1 : CipherCost :=
 Definition C_rimekey2 : CipherCost :=
   mkCipherCost tag_rimekey2
     (mkCoord 1 LowerBound)   (* co: ciphertext-only defeated — needs >= 1 crib now (rimekey2_defeats_keyless_attack) *)
-    (mkCoord 26 LowerBound)  (* kp: ~26 cribs entrywise (cas/36 empirical; monoalphabetic ceiling) *)
-    (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits (key_distinguishes) *)
+    (mkCoord 26 Exact)       (* kp: monoalphabetic ceiling 26 = cribs-to-full-recovery, now a two-sided theorem (KnownPlaintext.kp_two_sided, kp_full_recovery_at_26, monoalphabetic_ceiling_26); coupon-collector mean (~101 letters) stays CAS *)
+    (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits (key_distinguishes; UnicityDistance.fact26_bounds: 2^88<=26!<2^89) *)
     (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
 
 (** RIMEKEY (non-affine alphabet, RimekeyNL rung 1).  A NONLINEAR keyed alphabet
@@ -246,7 +246,7 @@ Definition C_rimekey2 : CipherCost :=
 Definition C_rimekey_nonaff : CipherCost :=
   mkCipherCost tag_rimekey_nonaff
     (mkCoord 1 LowerBound)   (* co: ciphertext-only defeated *)
-    (mkCoord 26 LowerBound)  (* kp: ~26 cribs; the 2-crib affine shortcut is CLOSED (pi_quad_not_affine) *)
+    (mkCoord 26 Exact)       (* kp: ceiling 26 (KnownPlaintext.kp_two_sided); the 2-crib affine shortcut is CLOSED (pi_quad_not_affine); affine special case would be exactly 2 (affine_kp_two_cribs_suffice / _one_crib_insufficient) *)
     (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits *)
     (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
 
@@ -257,7 +257,7 @@ Definition C_rimekey_nonaff : CipherCost :=
 Definition C_rimekey_bigram : CipherCost :=
   mkCipherCost tag_rimekey_bigram
     (mkCoord 1 LowerBound)   (* co: ciphertext-only defeated *)
-    (mkCoord 676 LowerBound) (* kp: ~676 pairs (rimekey3_feedback_not_through_sum; cas/36 2-D count) *)
+    (mkCoord 676 Exact)      (* kp: bigram ceiling 676 = 26^2 = cribs-to-full-recovery, now a two-sided theorem (KnownPlaintext.bg_two_sided, pair_code_injective, bigram_ceiling_676); rimekey3_feedback_not_through_sum; coupon-collector mean stays CAS *)
     (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits *)
     (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
 

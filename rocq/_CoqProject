@@ -40,3 +40,6 @@ theory/RimekeyPRF.v
 theory/AttackCostAtlas.v
 theory/EffortSecurityFrontier.v
 theory/DesignConstraints.v
+theory/KnownPlaintext.v
+theory/UnicityDistance.v
+theory/Rimekey4.v

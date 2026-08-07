@@ -594,3 +594,40 @@ quietly. Honest scope: z3 is fetched at runtime via uv (absent => track SKIPs, c
 absent there, not faked); the probe bounds a single round-pair characteristic (same single-trail scope as the
 other tracks); and it targets the Glacis-2 wide-trail bound specifically — correctness, perfect-secrecy, and
 the PRF reductions remain two-tool (Rocq+CAS).
+
+## 24. The known-plaintext wall as a two-sided ruler; unicity distance; and Rimekey4
+
+Two files turn the Rimekey known-plaintext WALL from empirical lower-bounds into a proven, measured ruler,
+and a third builds a cipher designed to beat it.
+
+**The KP ruler (`rocq/theory/KnownPlaintext.v`, 0-axiom; `cas/46_kp_unicity.gp`).** The known-plaintext bar
+for each rung is now a two-sided theorem about a concrete recovery function. Affine keyed alphabet: two cribs
+with unit input-difference pin (a,b) exactly (`affine_kp_two_cribs_suffice`) and one provably cannot
+(`affine_kp_one_crib_insufficient`) — the bar is *exactly* 2. General keyed alphabet: the attacker reads
+`pi(s) = (c_i - p_i) mod 26` off each crib and recovers pi *iff* the feedback s is covered
+(`kp_two_sided`, `kp_recover_domain`), an uncovered value genuinely undetermined
+(`kp_uncovered_undetermined`) — so cribs-to-full-recovery = distinct feedback values observed, ceiling 26
+(`monoalphabetic_ceiling_26`). Bigram inherits the identical ruler over distinct pairs, ceiling 676
+(`bg_two_sided`, `pair_code_injective`, `bigram_ceiling_676`). These promote the atlas's kp coordinates from
+LowerBound to **Exact** for the ceiling (the coupon-collector *mean* crib length ~101 letters stays CAS).
+
+**Unicity distance (`rocq/theory/UnicityDistance.v`, 0-axiom).** Shannon's `U = H(K)/D` with proven key
+entropies — 9<=H<10 bits for the 26^2 primer, 8<=H<9 for the affine alphabet, and 88<=H<89 for the full 26!
+keyed alphabet from the closed inequality `2^88 <= 26! < 2^89` (`fact26_bounds`) — over a *stated* source
+redundancy D. The rank U(affine) < U(primer) < U(keyed) is proven for every D>0 (D cancels, so the ordering is
+model-independent); with the English figure D=3.2 bits/symbol the concrete distances are ~3, ~3, ~28 symbols.
+Honest: D is a property of the message source, not the cipher — only the H(K) half is proven; the scale is
+model-conditional, the ordering is not.
+
+**Rimekey4 (`rocq/theory/Rimekey4.v`, 0-axiom; `cas/47_rimekey4.gp`).** The attempt to beat the wall, still
+hand-computable: the keyed alphabet becomes STATE — a running strip, advanced each step by the
+ciphertext-derived feedback (a Saint-Cyr slide). Two update families: additive (slide by the feedback, the
+affine control) and nonlinear (swap the two strip entries the feedback indexes). Because each position uses a
+different strip, the effective substitution at a fixed feedback value now VARIES (measured: up to 18 distinct
+shifts additive, 10 nonlinear, vs 1 for a fixed alphabet) — cribs stop pooling. Round-trip is free for any
+update rule and any starting table (`rk4_roundtrip`). Adding state has a PROVEN cost: self-synchronization is
+only half-preserved — the backward-unaffected half survives (`rk4_error_prefix_unaffected`) but the lag-2
+forward RESYNC is destroyed (`rk4_add_error_unbounded_forward`, `rk4_swap_error_unbounded_forward`,
+`rk4_error_does_not_resync`; CAS: a lone error corrupts ~17 (additive) / ~3.5 (nonlinear) later positions).
+Whether the crib-pooling defeat actually raises the KP/unicity bar past the bigram is the verdict (§ next):
+this section proves correctness and characterizes the error-window cost only, and claims NO KP-resistance yet.
