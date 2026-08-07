@@ -39,3 +39,4 @@ theory/Glacis2Bound.v
 theory/RimekeyPRF.v
 theory/AttackCostAtlas.v
 theory/EffortSecurityFrontier.v
+theory/DesignConstraints.v

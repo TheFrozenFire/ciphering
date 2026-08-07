@@ -554,3 +554,22 @@ coordinate; lookups are procedure cell-reads (the empirical timing protocol live
 memory reuses the atlas's part-empirical keyspace bits, and the OTP/Vigenere placements are sentinel/anchor
 coordinates. What is PROVEN is the order structure (who dominates whom, who is optimal, the two ceilings); what
 is MODELED is each point's placement, only as strong as its flag.
+
+## 22. Prover-in-the-loop generative cipher design
+
+The §8 checklist becomes a set of *decidable* predicates over a candidate's components
+(`rocq/theory/DesignConstraints.v`, 0-axiom; `cas/45_generative.gp`; driver `scripts/generate_search.py`,
+via uv), and a bounded search loop lets the prover accept or refute proposed constructions — automated cipher
+design against verified constraints. Confusion is scored by `sbox_nonlinear m f := du m f <? m` (DU below the
+affine ceiling), diffusion by a one-symbol avalanche probe `mixing_spreads` (the decidable shadow of
+`mixcol_branch_two`), keystream and Shannon position by declared flags. Every score is a machine-checked
+`= true`/`= false`: `sbox_nonlinear 26 sbox8 = true` (DU 5<26), `= false` for `x^2` (the even-modulus
+collapse, DU=26) and for any affine map, and `mixing_spreads` true for MixColumns but false for the branch-1
+permutation. Over a 40-candidate space (5 S-boxes x 2 mixing x 2 keystream x 2 round counts, cap 200 logged,
+no truncation) the loop **rediscovers** all three corpus failures (branch-1 permutation -> no avalanche;
+x^2/even-modulus -> differentially degenerate; affine -> DU ceiling) and **accepts** the non-trivial Glacis-2
+construction (nonlinear sbox8 + branch>=2 MixColumns + keyed feedback) with a real certificate, plus a second
+keyed-lookup design (a family, not one point). Three independent tools (Rocq vm_compute, Python, PARI/GP)
+agree on every score. Honest scope: bounded space, single-characteristic proxy metrics — `candidate_accept =
+true` is a NECESSARY condition (rediscovers every known failure, admits Glacis-2), NOT a security proof; the
+accepted design's strength is only the single-characteristic wide-trail ceiling of §18.
