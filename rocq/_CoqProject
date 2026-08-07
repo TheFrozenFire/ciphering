@@ -30,3 +30,4 @@ theory/HandCipher.v
 theory/Keystream.v
 theory/Secrecy.v
 theory/Cryptanalysis.v
+theory/Rimekey2.v

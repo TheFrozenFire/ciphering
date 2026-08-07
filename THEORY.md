@@ -259,3 +259,38 @@ This sharpens §8's constraint 4: feedback buys aperiodicity and self-synchroniz
 must depend on the key or the whole keystream is public. Rimekey's next rung (a keyed mixed alphabet /
 memorizable S-box) is therefore not merely a strength upgrade — it is the **minimum fix that makes the
 cipher secret at all**, by putting the secret where the feedback reads it.
+
+## 10. Rimekey2: the keyed feedback path (the fix, and its honest ceiling)
+
+Rimekey2 (`rocq/theory/Rimekey2.v`, all headline theorems 0-axiom; `cas/32_rimekey2.gp`) applies §9's
+lesson minimally. Keep the memorable, self-synchronizing two-back ciphertext feedback, but route it
+through a **secret keyed alphabet** `π` (a keyword-mixed row the cipherer memorizes) — one extra square
+lookup per letter:
+
+> `k_i = π((c_{i-1} + c_{i-2}) mod 26)`  for `i ≥ 2` (primer for `i < 2`); `c_i = (p_i + k_i) mod 26`.
+
+This is exactly CFB with the "keyed block cipher" specialized to a hand-computable monoalphabetic
+substitution. What is now machine-checked:
+
+- **Correctness is free of any assumption on `π`** (`rimekey2_roundtrip`): the feedback argument is a
+  value *both* parties hold, so both realize the identical shift and `mshift`/`munshift` cancel — no
+  invertibility hypothesis needed. The identity alphabet collapses it back to v1 (`rimekey2_id_is_v1`).
+- **The v1 ciphertext-only break is defeated** (`rimekey2_defeats_keyless_attack`,
+  `rimekey2_ciphertext_only_insufficient`): the keyless attacker can still form the public sum
+  `(c_{i-1}+c_{i-2})`, but cannot evaluate `π` on it, so it recovers `p_i + π(s_i) − s_i` and errs
+  wherever `π(s_i) ≠ s_i`. CAS: the attack's mean corrupted fraction jumps from **0.000** (v1) to
+  **0.963** under a random keyed alphabet.
+- **The key is observable per feedback value** (`rimekey2_key_distinguishes_at_zero`): distinct
+  alphabets separate on a probe reaching the value they differ on. This is the keyspace's strength
+  (up to `26!` keyword-mixed rows) *and* its ceiling.
+- **Self-synchronization is inherited** (`rimekey2_error_prefix_unaffected`): decryption reads the same
+  public feedback positions, merely composing `π`, so a lone error still cannot reach backward; the
+  forward-resync half mirrors v1's `dec_skipn_run` argument and is witnessed in CAS.
+
+**Honest ceiling (the opening for task #36).** Rimekey2's feedback is *monoalphabetic*: the same
+observability that gives the keyspace means ~26 known-plaintext letters that sweep the feedback range
+recover `π` entrywise. So Rimekey2 defeats **ciphertext-only** recovery but not **known-plaintext** —
+the classic monoalphabetic wall. It satisfies §8 constraint 4 (secret in the combiner) but not yet
+constraint 1 (the combiner is still a fixed substitution, read off the histogram of `(s_i, k_i)` pairs
+given cribs). The next rung is a *data-dependent / nonlinear* keyed combiner that resists that entrywise
+recovery — the genuine memorizable nonlinearity.
