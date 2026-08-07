@@ -436,3 +436,24 @@ lin_best = 14`; Glacis' `diff8` over Z/8 has `DU = 4` — every genuinely nonlin
 affine/even-modulus ceiling of `m`. This is the foundation the wide-trail bound builds on: once an S-box's DU
 is a theorem, "no differential trail over R rounds exceeds probability `(DU/m)^(active S-boxes)`" becomes a
 composable, checkable claim.
+
+## 17. Glacis-2: a branch >= 2 mixing layer, and full diffusion by R=4
+
+Glacis (§7) diffuses by a pure position permutation — branch number 1, avalanche pinned at 1/8, because a
+permutation only relabels a single active symbol. Glacis-2 (`rocq/theory/Glacis2.v`, 0-axiom;
+`cas/39_glacis2.gp`) keeps Glacis's keyed shift and nonlinear S-box verbatim and replaces the diffusion with a
+two-part mixing stage: a MixColumns-style linear column map `c = A*p mod 26` with `A = [[1,1],[1,2]]` (det 1,
+invertible over Z/26), followed by Glacis's permutation to spread mixing across columns. Because A is
+invertible the mixing layer has **branch number >= 2** — proved generally (`mixcol_branch_two`): every nonzero
+input column difference forces at least one active output, the value-spreading a permutation structurally
+lacks. The concrete matrix reaches the maximal 2x2 branch number 3 for every nonzero difference *except* the
+single Z/26 zero-divisor case `dy=13` (`2*13 = 0`), pinned honestly by `mixcol_dy13_only_branch_two` — the
+field-vs-ring price of a real modulus (over GF(2^k) or a prime, A would be strictly MDS). Correctness at any
+round depth is inherited for free from the `CipherTheory.SPNetwork` framework (`glacis2_roundtrip`).
+Numerically Glacis-2's avalanche climbs 2->4->6->8 of 8 over rounds 1–4 — **full diffusion by R=4, mean
+7.70/8** — versus Glacis's fixed 1/8. The per-round-pair trail-weight step (`wide_trail_step`,
+`du^k * m^B <= du^B * m^k` for `B <= k`) packages the arithmetic so the R-round avalanche/trail bound (§ next)
+composes it against the S-box DDT number from §16 (Glacis's `sbox8`: DU = 5 over Z/26, per-active-box factor
+5/26). Honest scope: branch >= 2 is general; branch 3 is generic-but-not-universal over Z/26 (the dy=13 drop);
+the full combinatorial R-round active-S-box count and the all-R avalanche theorem are the next task, which
+this section's per-round-pair step feeds.
