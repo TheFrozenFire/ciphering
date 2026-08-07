@@ -334,3 +334,66 @@ KP bar 26) → rung 1 (non-affine, defeats the 2-crib linear shortcut) → rung 
 step is one more memorized element (a mixed alphabet; then a second lookup) traded for one named attack
 closed — the memorability↔strength frontier the hand-cipher criteria (§ pen-and-paper) name, now a ladder
 of theorems rather than folklore. None claims computer strength; each states its own ceiling.
+
+## 12. The diffusion asymmetry, and a streaming-security model
+
+`rocq/theory/StreamSecurity.v` (0-axiom) formalizes two things the earlier sections used informally.
+
+**The diffusion asymmetry.** Rimekey runs a single ciphertext-feedback recurrence
+`k_i = f(c_{i-1}, c_{i-2})`, `c_i = (p_i + k_i) mod 26`, yet its two sides have opposite locality.
+Decryption is *local*: a lone ciphertext error at position `j` is confined to the window `{j, j+1, j+2}`
+and then re-synchronizes (`rimekey_error_prefix_unaffected` / `_resynchronizes`), because the decryptor
+reads only ciphertext taps `i-2, i-1, i`. Encryption is *non-local*: because positions `< j` fix the
+threaded state, the keystream symbol `k_j` is shared between any two plaintexts agreeing before `j`
+(`enc_key_shared_at_j`), so a plaintext edit at `j` necessarily surfaces in ciphertext `j`
+(`enc_local_change_at_j`, via injectivity of `mshift`) — and since `c_j` then feeds every later keystream
+symbol, the perturbation propagates arbitrarily far forward, witnessed by a position-0 edit that changes
+ciphertext position 9 (`enc_propagation_unbounded_HELLO`). Same feedback, opposite locality: the
+decryptor's bounded window *is* the encryptor's forward-only sensitivity read backward, which is exactly
+the mechanism that yields self-synchronization. We prove the encryption-side position-`j` necessity
+universally and the forward reach existentially (a downstream delta can cancel at an individual position
+over Z/26, so "all later positions differ" is deliberately not claimed) — `diffusion_asymmetry` packages
+both halves.
+
+**Streaming-security model.** We factor the v1 break into a cipher-agnostic predicate `keystream_public`
+— "the keystream is a public function of the ciphertext alone." Rimekey v1 satisfies it
+(`v1_keystream_public`), and any such cipher is broken ciphertext-only past the primer
+(`public_keystream_broken`, instantiating `rimekey_v1_broken`). The remedy is a secret in the combiner:
+Rimekey2's keyed feedback violates the predicate and the keyless attacker then fails
+(`secret_feedback_defeats_break`). This ties to the secrecy axis: Rimekey's ciphertext is a deterministic
+function of the short primer over a fixed alphabet (`rimekey_ciphertext_determined_by_primer`,
+`rimekey_ct_length`), so the reachable ciphertexts are a `26^L` slice of `26^n` — the same short-key gap
+that breaks Caesar in `Secrecy.caesar_not_perfectly_secret`. Even keyed-feedback Rimekey is a
+classical-strength hand cipher, not a one-time pad.
+
+## 13. Statistical validation (CAS battery)
+
+`cas/34_rimekey_flatness.gp`, `cas/35_rimekey_ioc.gp`, `cas/36_rimekey_attackcost.gp` confirm empirically
+what §§9–11 argue structurally. On English-skewed plaintext (length 2000), the chi-square of the letter
+histogram against uniform falls from **1419 (plaintext)** to **25.0–26.2** for all three variants (right at
+the df=25 uniform expectation, under the ~44 critical value), whereas a monoalphabetic substitution control
+*preserves* it (**1405**) — substitution only permutes the histogram, feedback flattens it. The Index of
+Coincidence collapses from plaintext **0.0654** to **0.0384–0.0385** (≈ 1/26), erasing Friedman's key-length
+signal, while a period-7 Vigenère control keeps an elevated profile and a low-lag **autocorrelation spike at
+lag 7 (0.066 vs 0.038 off-period)** — the Kasiski handle Rimekey lacks (peak autocorrelation ~0.045, the
+statistical floor). On attack cost, *counting* cribs makes the ladder concrete: v1 broken ciphertext-only
+(0 cribs, head keyspace exactly 676); Rimekey2's monoalphabetic feedback recovered entrywise in ~**103 crib
+letters** (coupon-collector over 26 feedback values); an **affine** alphabet collapses to just **2 cribs**,
+but a keyed **lookup** alphabet defeats that 2-crib solve in 200/200 trials; the **bigram** feedback exposes
+~**300 distinct pairs vs 26 sums** in a 400-letter crib, lifting the known-plaintext bar from O(26) toward
+O(676). Measured ordering — v1 (0) < affine (2) < Rimekey2 (~26) < bigram (O(676)) — matches §11. (Caveat:
+Monte-Carlo estimates at modest sample sizes with deliberately loose thresholds; the O(676) bigram bar is
+an extrapolated distinct-pair count, not a run-to-completion recovery.)
+
+## 14. Hand-usability (the pen-and-paper deliverable)
+
+`notes/rimekey-fieldcard.md`, `notes/rimekey-worked-examples.md`, and `notes/rimekey-usability.md` carry the
+human-factors axis: one-screen field cards per variant, full on-the-square encipher/decipher worked
+examples cross-checked to the Rocq pinned vectors (v1 HELLO → `K,S,N,Q,R,D,I,C,V,A`; Rimekey2 `msg_cex`
+under `pi_swap01`; the miskey error window `{j,j+1,j+2}` and resynchronization), a repeatable time-and-error
+protocol, and the frontier table. **Frontier conclusion:** the sweet spot is Rimekey2 with a keyword-mixed
+(non-affine) keyed alphabet — one memorized alphabet and one extra strip lookup per letter over broken v1
+(2→3 lookups) crosses to ciphertext-only security *and* defeats the linear 2-crib shortcut; the bigram's
+second lookup (3→4) is worth it only against a known-plaintext threat. Prefer a keyed *lookup* alphabet over
+an arithmetic `x²` S-box (the Δ=13 collapse over `26=2·13`), and note the alphabet-size↔usability tension
+(bigger square = slower + glyph confusion 0/O, 1/I) that task #41 takes up.
