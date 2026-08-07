@@ -666,3 +666,38 @@ time-varying keyed alphabet is a step TOWARD a PRF (query independence widens th
 computer-strength. Honest scope: "beats the wall" = cribs-to-recovery/unicity in the stated model; the kp=677
 is a LowerBound (no hardness bound claimed); the error-window collapse and the additive unwind are the fully
 proven parts.
+
+## 26. Making the effort axis real, and the figure-shift variant (the finishers)
+
+**Measured usability (§21 made real; `usability/sim_usability.py`, `cas/49_usability.gp` 19/19).** The Pareto
+frontier's effort coordinates were honestly MODELED — only the error-resync window was proven. A Monte-Carlo
+human-error/timing simulator (stated inputs: per-lookup ~1.2-2.2s, per-op slip ~0.6-2.0%, a decipher penalty,
+a costlier strip-advance) turns lookups-per-symbol into SIMULATED seconds- and error-per-symbol: enc/dec time
+and error rise monotonically v1 < Rimekey2 < bigram (2->3->4 lookups), so the integer lookups coordinate is a
+faithful proxy and every Rocq Pareto verdict survives measurement. The headline result is the message-level
+failure-rate-vs-LENGTH curve: the self-synchronizing variants (v1/Rimekey2/bigram) have catastrophic
+message-failure flat at 0 for all lengths (their {j,j+1,j+2} window is a proven bound — a slip is a local,
+context-repairable garble), whereas Rimekey4's compounds toward 1 with length (0.18 at 10 letters, 0.87 at
+100, ~1 at 500) because its proven unbounded forward window turns any single strip-advance slip into total
+loss of the tail. This is the MEASURED face of §25's verdict: Rimekey4's KP gain (676->677) is bought with
+message-level fragility growing in length, so for hand use the bigram's bounded window is the more robust KP
+upgrade, and the Rimekey2 non-affine sweet spot survives the measured error rates unchanged. (All SIMULATED
+with stated inputs; the ordering and both curve shapes follow from the procedure structure and the proven
+error-window theorems, not the constants.)
+
+**The figure-shift variant realized (§15 addendum; `rocq/theory/RimekeyFigShift.v` 0-axiom;
+`cas/50_figshift.gp` 14/14).** The alphabet study's recommendation — keep m=26, carry case/digits by a
+Baudot/telegraph figure-shift rather than growing the 26x26 square to 52x52 — is now formal: a two-bank source
+alphabet (Letters/Figures) encodes to a 26-letter residue stream via a reserved SHIFT symbol (residue 25) that
+toggles banks. The layer round-trips (`figshift_roundtrip`); the encoded stream is a valid 26-letter text so
+the tabula recta stays exactly 26x26 (`figshift_stream_is_text`); running Rimekey2 over it and decoding
+recovers the message (`figshift_cipher_roundtrip`) — the SHIFT symbol is just plaintext to the cipher, so
+figure-shift INHERITS Rimekey2's security verbatim rather than adding any. Overhead is two shift symbols per
+contiguous figures RUN, not per figure (`figures_run_costs_two`; worst case <= 2x length). In the same pass
+Rimekey2's round-trip was consolidated onto the reusable `FeedbackCipher` core (`rimekey2_roundtrip_via_core`):
+the enc side is a definitional instance and the dec side an instance on residue ciphertexts (honestly
+conditional — the ciphertext-feedback mismatch the core's header flagged), making Rimekey a genuine
+specialization of the one generic feedback round-trip. The canonical, adoptable spec is `notes/rimekey-spec.md`:
+the recommended variant is Rimekey2 with a keyword-mixed non-affine keyed alphabet (NOT Rimekey4 — its KP gain
+destroys bounded self-sync), one-line summary "ciphertext-only defeated and the affine 2-crib shortcut closed,
+but a ~26-crib known-plaintext ceiling remains — a classical hand cipher, not computer-strength."

@@ -37,6 +37,41 @@ Why *lookups*, not arithmetic operations: the tabula recta **is the Cayley table
 (`HandCipher.tabula_is_mshift`), so one cell read replaces a mental modular addition — the lookup is
 the actual unit of hand effort (`notes/rimekey-usability.md` Part A measures it in seconds/letter).
 
+### The effort axis is now SIMULATED, not just modeled (task #12)
+
+The `lookups` count above is an integer *abstraction* of the per-symbol procedure. That axis has
+now been turned into **SIMULATED seconds-per-symbol and error-per-symbol** by a Monte-Carlo model of
+each variant's actual per-symbol op sequence (`usability/sim_usability.py`, cross-confirmed by the
+closed-form CAS witness `cas/49_usability.gp`, 19/19). **These are estimates from stated inputs, not
+live human trials** — but they replace the pure guess with a defensible, reproducible number:
+
+| Cipher | lookups (abstraction) | SIMULATED enc s/sym | SIMULATED dec s/sym | SIMULATED enc err/sym | SIMULATED dec err/sym |
+|---|---|---|---|---|---|
+| Rimekey v1 | 2 | 5.30 | 6.84 | 0.026 | 0.032 |
+| Rimekey2 / non-affine | 3 | 6.90 | 8.44 | 0.038 | 0.043 |
+| Rimekey bigram | 4 | 8.50 | 10.04 | 0.049 | 0.054 |
+| Rimekey4 | 3 lookups **+1 strip-advance** | 8.10 | 9.64 | 0.056 | 0.061 |
+
+Seconds/symbol and error/symbol **rise monotonically with lookups** (v1 < Rimekey2 < bigram) — so the
+integer `lookups` coordinate is a *faithful* proxy for the SIMULATED effort, which is exactly why the
+Pareto **order** over it survives the measurement (see caveats table). Rimekey4 is the slowest and
+most error-prone despite only 3 lookups, because its strip-advance is a costly STATE op.
+
+**The `err_window` coordinate, made a message-level number.** The modeled tuple carries `err_window`
+as a single integer (3 for the self-syncing family, `1000`-sentinel for Rimekey4). The sim turns that
+into the **message-level catastrophic-failure rate vs length** — the observable a human cares about:
+
+| Cipher | L=10 | L=40 | L=100 | L=250 | L=500 |
+|---|---|---|---|---|---|
+| v1 / Rimekey2 / bigram (bounded window) | **0** | **0** | **0** | **0** | **0** |
+| Rimekey4 (unbounded forward) | 0.18 | 0.55 | 0.87 | 0.99 | ~1.00 |
+
+The self-syncing variants' catastrophic-failure rate is **flat at 0 for all lengths** (a lone slip is
+confined to `{j,j+1,j+2}` and resyncs — **proven**); Rimekey4's **compounds toward 1** as
+`1 - (1-p_advance)^L` (one bad strip-advance loses the whole tail — the **proven** unbounded forward
+window). This is the SIMULATED confirmation that Rimekey4's `1000`-sentinel `err_window` is not a
+modeling artifact but a genuine, length-amplified robustness collapse.
+
 ## The `(effort, security)` plane
 
 Effort coordinates are the modeling counts from the worked examples; security coordinates are the
@@ -185,7 +220,7 @@ The effort tuple is a **stated abstraction**, not a measured quantity. Per coord
 | Coordinate | Status | Note |
 |---|---|---|
 | `err_window = 3` (Rimekey family) | **Proven** | The `{j,j+1,j+2}`-then-resync window is a Rocq theorem (`rimekey_error_prefix_unaffected` / `_resynchronizes`). The one effort coordinate that is a theorem. |
-| `lookups` (2 / 3 / 3 / 4 / 1 / 1) | **Modeled** | A count of cell reads in the *written-out procedure* (worked-examples §§1,4,6), **not a timing datum**. `notes/rimekey-usability.md` Part A gives the seconds/letter protocol that would ground it empirically. |
+| `lookups` (2 / 3 / 3 / 4 / 1 / 1) | **Modeled integer, now with a SIMULATED timing/error backing** | The integer is a count of cell reads in the *written-out procedure* (worked-examples §§1,4,6). It is no longer *only* modeled: `usability/sim_usability.py` (+ `cas/49_usability.gp`) attaches **SIMULATED seconds/symbol and error/symbol** (table above) from stated inputs — a defensible estimate, still not a live human trial. `notes/rimekey-usability.md` Part A is the protocol to run for a true measurement; Part A′ holds the simulated numbers. |
 | `memload` (9 / 88 / …) | **Modeled** (reuses atlas `ks`) | Same part-empirical bit counts as the atlas keyspace axis (log2 26²≈9, log2 26!≈88). |
 | OTP `memload = 1000`, security `= 1000` | **Modeling cap / placement** | A message-length key is unbounded and perfect secrecy is un-broken; capped to a large `nat` sentinel to anchor the top-security / unbounded-memory corner. Not a claim that OTP effort/security "= 1000". |
 | Vigenere security = Caesar coords | **Modeling placement** | A repeating-key polyalphabetic still falls to Kasiski/ciphertext-only; placed at the Caesar co/kp floor to anchor the cheap-effort corner, not a fresh cryptanalysis. |
@@ -196,4 +231,28 @@ Pareto-optimal, the two impossibility theorems — follows by `lia` from the pla
 headline outruns its theorem: the frontier is real *as an ordering of the placed points*; the
 placement of a point is only as strong as its flag. The security coordinates inherit exactly the
 honest scope of `AttackCostAtlas.v` (the `kp = 26 / 676` bars are CAS-empirical `LowerBound`s, etc.).
+
+### Does the SIMULATED effort axis FLIP any Pareto verdict? (task #12 flag)
+
+**No — every Rocq Pareto verdict in `EffortSecurityFrontier.v` survives the measurement; only the
+point PLACEMENT becomes SIMULATED-backed, not the order theorems.** Checked coordinate by coordinate:
+
+- **`lookups` order is preserved.** The sim shows seconds/symbol and error/symbol are **monotone in
+  the lookups count** (v1 < Rimekey2 < bigram on both), so the integer `lookups` coordinate is a
+  faithful proxy: any `effort_leq` that held on the integers still holds on the SIMULATED times.
+  `v1_rimekey2_pareto_incomparable`, `rimekey2_bigram_pareto_incomparable`, and the ladder points
+  keep their placements.
+- **Rimekey4's `err_window` collapse is CONFIRMED, not weakened.** The sim's compounding
+  catastrophic-failure curve (0.18 → ~1.00 with length) is a *stronger* statement of the same
+  robustness loss the `1000` sentinel encodes. So `v1_pareto_dominates_rimekey4_add` and
+  `rimekey4_nl_not_pareto_dominates_bigram` (nonlinear does not dominate the bigram *because* its
+  window regressed) are reinforced by measurement — the SIMULATED number says the window loss is real
+  and grows with length. No flip; if anything the case against Rimekey4 for hand use is sharper.
+- **One nuance to keep honest:** the SIMULATED effort *magnitudes* are not linearly spaced (each rung
+  is ~+1.6 s/symbol, not a unit step), and Rimekey4's per-symbol cost (8.10 s) lands *between* Rimekey2
+  and bigram in seconds even though its `lookups` integer is 3 — because the strip-advance is not a
+  lookup. This does **not** change any order verdict (the advance is charged in time and in the blown
+  `err_window`, both of which already place Rimekey4 correctly), but it is why the Rocq model counts the
+  advance as a distinct op, not a fourth lookup. **The Rocq order theorems stay untouched; only the
+  frontier's coordinate placements are now SIMULATED/annotated rather than purely modeled.**
 ```

@@ -89,17 +89,75 @@ look-ups, not just total look-ups.
 
 ---
 
+## Part A′ — SIMULATED time-and-error numbers (task #12: making the effort axis real)
+
+> **SIMULATED, NOT live human trials.** Part A above is the *protocol* to run on real
+> operators; it has not yet been run. To turn the frontier's **modeled** effort axis into
+> defensible numbers *now*, `usability/sim_usability.py` is a Monte-Carlo model of each
+> variant's per-symbol procedure with **stated inputs** (per-op look-up times ~1.2–2.2 s,
+> per-op slip probabilities ~0.6–2.0 %, a decipher subtract-look-up penalty, and the
+> confusable-glyph contribution taken from the alphabet study). Cross-confirmed by a
+> closed-form CAS witness `cas/49_usability.gp` (19/19, seconds/symbol matching the sim
+> exactly, error/symbol matching to Monte-Carlo noise). **These are estimates from those
+> inputs; only the error-*window* shape they consume is proven** (see below).
+
+**Per-symbol effort (SIMULATED, A26 alphabet, default inputs):**
+
+| Variant | look-ups/sym | enc s/sym | dec s/sym | enc err/sym | dec err/sym |
+|---|---|---|---|---|---|
+| **v1** | 2 (2 sq, 0 strip) | 5.30 | 6.84 | 0.026 | 0.032 |
+| **Rimekey2** | 3 (2 sq, 1 strip) | 6.90 | 8.44 | 0.038 | 0.043 |
+| **bigram** (Rimekey3) | 4 (2 sq, 2 strip) | 8.50 | 10.04 | 0.049 | 0.054 |
+| **Rimekey4** | 3 look-ups **+ 1 strip-advance** | 8.10 | 9.64 | 0.056 | 0.061 |
+
+Confirmed by the sim's self-checks: seconds/symbol and error/symbol **rise monotonically
+v1 < Rimekey2 < bigram**, exactly the trend Part A predicted; decipher is slower and more
+error-prone than encipher for every variant (the subtract-on-square scan). **Rimekey4 is the
+slowest and most error-prone** despite only 3 look-ups, because its per-symbol **strip-advance
+(a STATE op)** adds both time and a slip channel.
+
+**The message-level failure-vs-length curve (the key usability finding, SIMULATED):**
+The per-symbol garble *fraction* is essentially **flat in length** for every variant (~3–6 %,
+matching the per-symbol error column). But *catastrophic* (tail-destroying) message failure —
+the recipient cannot recover the message at all — splits the family in two:
+
+| Variant | L=10 | L=40 | L=100 | L=250 | L=500 |
+|---|---|---|---|---|---|
+| v1 / Rimekey2 / bigram | **0** | **0** | **0** | **0** | **0** |
+| **Rimekey4** | 0.18 | 0.55 | 0.87 | 0.99 | ~1.00 |
+
+The self-syncing variants stay at **0 catastrophic failure at every length**: their slip is
+confined to `{j,j+1,j+2}` and the cipher resyncs (**proven**:
+`HandCipher.rimekey_error_prefix_unaffected` / `_resynchronizes`), so no lone slip can destroy
+the tail — a long message is no more likely to be *lost* than a short one, only to accumulate
+more *local, context-repairable* garbles. **Rimekey4's catastrophic-failure rate compounds
+toward 1** as `1 - (1 - p_advance)^L`: a single bad strip-advance desyncs the strip and the
+**proven unbounded forward window** (`Rimekey4.rk4_add_error_unbounded_forward` /
+`rk4_swap_error_unbounded_forward`) corrupts everything after it. This is the crux: **Rimekey4's
+known-plaintext gain is bought with message-level fragility that grows with message length.**
+
+> Honest scope: the *placement* of the seconds/error numbers is SIMULATED (as good as the
+> stated inputs). The *shape* of the failure-vs-length curves is **proven** — the flat-0 for
+> self-sync and the compounding-to-1 for Rimekey4 follow from the Rocq error-window theorems,
+> not from the sim's constants. Re-running with different (still-plausible) inputs moves the
+> absolute seconds/error but not the ordering or the two curve shapes.
+
+---
+
 ## Part B — Frontier summary (hand-effort vs security gained)
 
 Hand-effort from Part A's look-up counts and memorization load; security from THEORY §§9-11
-and the CAS numbers. "KP" = known-plaintext; "CO" = ciphertext-only.
+and the CAS numbers. "KP" = known-plaintext; "CO" = ciphertext-only. The "Expected error rate"
+column below is now the **SIMULATED** dec-err/symbol from Part A′ (labeled), not a guess:
+v1 ≈ 0.032, Rimekey2 ≈ 0.043, Rimekey3/bigram ≈ 0.054 per symbol.
 
-| Variant | Rule (1 sentence) | Look-ups / letter (square + strip) | Memorization load | Expected error rate (relative) | Security gained | Honest ceiling |
+| Variant | Rule (1 sentence) | Look-ups / letter (square + strip) | Memorization load | Expected error rate — **SIMULATED dec err/sym** (Part A′) | Security gained | Honest ceiling |
 |---|---|---|---|---|---|---|
-| **v1** | shift by sum of two previous ciphertext letters | **2** (2 square, 0 strip) | 2-letter primer only (`26^2` = 676) | lowest | none — **broken**: keystream is public, CO recovers all but 2 letters (`rimekey_v1_broken`; CAS corrupted-fraction 0.000) | no confidentiality; teaching only |
-| **Rimekey2** | ...but look the sum up in your secret alphabet first | **3** (2 square, 1 strip) | 1 keyed alphabet, `26!` keyspace | low-moderate (one strip look-up) | defeats the CO break (`rimekey2_defeats_keyless_attack`; CAS corrupted-fraction 0.000 -> **0.963**) | **monoalphabetic feedback**: ~**26** KP letters sweep the range and recover `pi` entrywise |
-| **RimekeyNL rung 1** (non-affine `pi`) | Rimekey2 with a *non-affine* keyed alphabet | **3** (same as Rimekey2 if `pi` is a lookup strip) | 1 keyed (non-affine) alphabet | ~ Rimekey2 | additionally defeats the **linear/affine 2-crib shortcut** (`pi_quad_not_affine`, `quad_not_two_crib_determined`) — an affine `pi` fell to just 2 cribs; non-affine forces the full sweep | still monoalphabetic: ~26 KP recover it entrywise (rung 1 closes the *linear* shortcut, not KP). Use a **lookup** alphabet, not `x^2` (the `Delta=13` collapse makes the quadratic differentially degenerate, DU=26 vs ~10 for a keyed lookup) |
-| **Rimekey3** (bigram) | ...key the feedback on **both** previous letters, two secret-alphabet look-ups | **4** (2 square, 2 strip) | 1 keyed alphabet (used twice) | moderate-highest (two strip look-ups) | raises the **KP bar from ~26 values toward ~676 pairs** (`rimekey3_feedback_not_through_sum`; CAS: all 26 sum-classes split) | still classical-strength, still one keyed alphabet; not computer-strong |
+| **v1** | shift by sum of two previous ciphertext letters | **2** (2 square, 0 strip) | 2-letter primer only (`26^2` = 676) | **0.032** (lowest) | none — **broken**: keystream is public, CO recovers all but 2 letters (`rimekey_v1_broken`; CAS corrupted-fraction 0.000) | no confidentiality; teaching only |
+| **Rimekey2** | ...but look the sum up in your secret alphabet first | **3** (2 square, 1 strip) | 1 keyed alphabet, `26!` keyspace | **0.043** (one strip look-up) | defeats the CO break (`rimekey2_defeats_keyless_attack`; CAS corrupted-fraction 0.000 -> **0.963**) | **monoalphabetic feedback**: ~**26** KP letters sweep the range and recover `pi` entrywise |
+| **RimekeyNL rung 1** (non-affine `pi`) | Rimekey2 with a *non-affine* keyed alphabet | **3** (same as Rimekey2 if `pi` is a lookup strip) | 1 keyed (non-affine) alphabet | **~0.043** (≈ Rimekey2) | additionally defeats the **linear/affine 2-crib shortcut** (`pi_quad_not_affine`, `quad_not_two_crib_determined`) — an affine `pi` fell to just 2 cribs; non-affine forces the full sweep | still monoalphabetic: ~26 KP recover it entrywise (rung 1 closes the *linear* shortcut, not KP). Use a **lookup** alphabet, not `x^2` (the `Delta=13` collapse makes the quadratic differentially degenerate, DU=26 vs ~10 for a keyed lookup) |
+| **Rimekey3** (bigram) | ...key the feedback on **both** previous letters, two secret-alphabet look-ups | **4** (2 square, 2 strip) | 1 keyed alphabet (used twice) | **0.054** (two strip look-ups) | raises the **KP bar from ~26 values toward ~676 pairs** (`rimekey3_feedback_not_through_sum`; CAS: all 26 sum-classes split) | still classical-strength, still one keyed alphabet; not computer-strong |
+| **Rimekey4** (self-modifying strip) | Rimekey2 + **advance the strip each letter** by a keyed rule | **3** look-ups **+ 1 strip-advance** | 1 keyed alphabet + live strip state | **0.061** (highest) — *and* a **catastrophic message-failure rate that COMPOUNDS with length** (Part A′) | raises KP bar (676 → 677) via the moving strip | **error-fragile**: proven **unbounded forward** window — one slip loses the whole tail; not self-synchronizing |
 
 ### The criterion-5 trade-off, per variant
 - **v1 -> Rimekey2:** +1 strip look-up/letter and one memorized alphabet buys the *entire*
@@ -144,12 +202,33 @@ Every row above assumes the 26-letter square. The full study (`alphabet-expansio
   Any expansion should still be evaluated **on this same Part A protocol** — seconds/letter and
   error-rate deltas are the deciding numbers.
 
-### Frontier conclusion
-**Rimekey2 with a keyword-mixed (non-affine) keyed alphabet — i.e. Rimekey2 = RimekeyNL rung
-1 in practice — is the usability sweet spot.** It costs only one memorized alphabet and one
-extra strip look-up per letter over the broken v1, yet it crosses the decisive line
-(ciphertext-only security, CAS corrupted-fraction 0.963) *and*, for free, defeats the linear
-2-crib shortcut when `pi` is a mixed permutation. **Rimekey3** is the right choice only when
-the threat model includes known-plaintext and the operator can absorb the second strip
-look-up (2 -> 4 look-ups/letter, the ladder's one genuine speed/error cost) to buy the
-`26 -> 676` KP bar. v1 is teaching-only.
+### Frontier conclusion — RE-VALIDATED against the SIMULATED error rates (task #12)
+
+**The sweet spot survives.** Against the Part A′ SIMULATED numbers, **Rimekey2 with a
+keyword-mixed (non-affine) keyed alphabet remains the usability sweet spot.** It costs one
+memorized alphabet and one extra strip look-up over the broken v1 — the sim prices that at
+**+1.6 s/symbol and +0.011 err/symbol** (v1 0.032 → Rimekey2 0.043 dec err/sym) — yet it
+crosses the decisive ciphertext-only line (CAS corrupted-fraction 0.963) *and*, for free,
+defeats the linear 2-crib shortcut. Crucially, Rimekey2 keeps the **proven bounded error
+window**, so its message-level catastrophic-failure rate is **0 at every length** (Part A′):
+its per-symbol error is a *local, self-correcting* garble, not a message-killer. The modest
+per-symbol error increase does **not** flip the verdict — a ~4 % per-symbol slip that the
+cipher resyncs is an acceptable price for CO security.
+
+**Rimekey3/bigram** stays the right choice only under a known-plaintext threat where the
+operator can absorb the second strip look-up (the sim prices the rung at another +1.6 s/symbol
+and +0.011 err/symbol to buy the `26 → 676` KP bar) — and, importantly, the bigram **keeps the
+bounded window** (catastrophic failure 0 at every length), so it is a *safe* upgrade.
+
+**Rimekey4 is NOT worth it for a human, and the SIMULATED failure-vs-length curve makes this
+sharper than the modeled frontier could.** Its nonlinear variant buys the widest KP bar
+(676 → 677), but the sim shows the price is not just +0.6 s/symbol and the highest per-symbol
+error (0.061) — it is a **catastrophic message-failure rate that compounds with length**: ~18 %
+at 10 letters, ~87 % at 100, ≈100 % at 500 (Part A′), because the proven **unbounded forward
+window** turns any single strip-advance slip into total loss of the tail. A human on paper *will*
+slip; on a self-syncing variant the slip costs three garbled letters, on Rimekey4 it costs the
+message. **Verdict: the nonlinear KP gain is NOT worth the self-sync loss for hand use.** The
+bigram's bounded 3-wide window at a marginally lower KP bar is the correct choice whenever the
+channel is noisy or the message is long — which, for a hand cipher, is the normal case. Reach
+for Rimekey4 only on a *clean* channel with *short* messages where KP resistance is paramount.
+v1 is teaching-only.

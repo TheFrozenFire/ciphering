@@ -2,6 +2,7 @@ From Stdlib Require Import ZArith List Lia.
 Import ListNotations.
 
 Require Import RocqProofs.CipherTheory.
+Require Import RocqProofs.FeedbackCipher.
 Require Import Ciphering.theory.HandCipher.
 
 Open Scope Z_scope.
@@ -226,4 +227,101 @@ Proof.
   intros pi primer ct ct' j Hlen Hdiff i Hi. unfold rimekey2_dec.
   apply dec2_prefix_agree with (n := j); [ exact Hlen | | exact Hi ].
   intros k Hk. apply Hdiff. lia.
+Qed.
+
+(** ** Consolidation: Rimekey2 is an INSTANCE of the generic feedback core [FeedbackCipher.v].
+
+    [CLAUDE.md] wants Rimekey's round-trip to derive from the ONE reusable library core
+    ([RocqProofs.FeedbackCipher]'s [fenc]/[fdec]/[feedback_roundtrip]) rather than a parallel
+    per-file induction.  We show it does — cleanly — by choosing the right state.
+
+    The generic core's [next : S -> Z -> S] receives the RECOVERED PLAINTEXT symbol [m] (the value
+    both enc and dec hold at that step), whereas Rimekey feeds back on the CIPHERTEXT [c].  The
+    [FeedbackCipher] header flagged exactly this as the thing to reconcile.  The reconciliation is
+    honest, not a fudge: [c = mshift m26 (eshift s) m], and [eshift s] is a function of the state
+    [s] alone, so [next] can recompute [c] from [m].  With that, Rimekey2 uses the SAME shift and
+    the SAME next for enc and dec (shared-step case), so [feedback_roundtrip] applies directly.
+
+    State [S := (prev2, prev1, primer-queue)]; the shift is Rimekey2's key choice; [next] advances
+    to [(prev1, c, tail pr)] with [c] rebuilt from the recovered symbol. *)
+
+(** The reverse round-trip [CipherTheory] proves only in the forward direction: re-enciphering a
+    deciphered residue recovers it.  [mshift m26 k (munshift m26 k c) = c] for any residue [c]. *)
+Lemma mshift_munshift : forall k c, in_range m26 c -> mshift m26 k (munshift m26 k c) = c.
+Proof.
+  intros k c Hc. unfold mshift, munshift, m26.
+  rewrite Zplus_mod_idemp_l.
+  replace (c - k + k) with c by ring.
+  apply Z.mod_small. exact Hc.
+Qed.
+
+Definition rk2_state : Type := (Z * Z * list Z)%type.
+
+Definition rk2_shift (pi : Z -> Z) (s : rk2_state) : Z :=
+  let '(prev2, prev1, pr) := s in
+  match pr with p0 :: _ => p0 | [] => pi ((prev1 + prev2) mod 26) end.
+
+Definition rk2_next (pi : Z -> Z) (s : rk2_state) (m : Z) : rk2_state :=
+  let '(prev2, prev1, pr) := s in
+  let k := match pr with p0 :: _ => p0 | [] => pi ((prev1 + prev2) mod 26) end in
+  let c := mshift m26 k m in
+  (prev1, c, match pr with _ :: prr => prr | [] => [] end).
+
+(** Rimekey2's bespoke encryptor IS the generic [fenc] on this instance (definitional unfolding). *)
+Lemma rimekey2_enc_is_fenc :
+  forall pi prev2 prev1 pr msg,
+    fenc m26 (rk2_shift pi) (rk2_next pi) (prev2, prev1, pr) msg
+    = rimekey2_enc_aux pi prev2 prev1 pr msg.
+Proof.
+  intros pi prev2 prev1 pr msg. revert prev2 prev1 pr.
+  induction msg as [| pm ms IH]; intros prev2 prev1 pr; [ reflexivity | ].
+  cbn [fenc rimekey2_enc_aux].
+  destruct pr as [| p0 prr]; cbn [rk2_shift rk2_next]; rewrite IH; reflexivity.
+Qed.
+
+(** HONEST FIT NOTE.  The ENC side ([rimekey2_enc_is_fenc]) matches the generic core
+    DEFINITIONALLY: enc threads the true ciphertext [c = mshift k m], which is exactly what
+    [rk2_next] recomputes from the plaintext [m].  The DEC side does NOT match unconditionally,
+    because [fdec]'s [next] recomputes [c' = mshift k (munshift k c)], and [mshift k (munshift k c)
+    = c] holds only when [c] is a RESIDUE (the [mshift_correct] round-trip; a non-residue [c] is
+    re-normalized by the extra [mshift]).  This is precisely the primer/ciphertext-feedback mismatch
+    the [FeedbackCipher] header flagged.  It is not a defect: a real ciphertext letter is always a
+    residue, so we prove the dec-instance equality under [Forall (in_range m26) ct] — true of every
+    genuine ciphertext (in particular of any [fenc]/[rimekey2_enc] output). *)
+Lemma rimekey2_dec_is_fdec :
+  forall pi ct prev2 prev1 pr,
+    Forall (in_range m26) ct ->
+    fdec m26 (rk2_shift pi) (rk2_next pi) (prev2, prev1, pr) ct
+    = rimekey2_dec_aux pi prev2 prev1 pr ct.
+Proof.
+  intros pi ct. induction ct as [| c cs IH]; intros prev2 prev1 pr Hct; [ reflexivity | ].
+  inversion Hct as [| ? ? Hc Hrest]; subst.
+  cbn [fdec rimekey2_dec_aux].
+  destruct pr as [| p0 prr]; cbn [rk2_shift rk2_next];
+    (rewrite mshift_munshift by exact Hc; rewrite IH by exact Hrest; reflexivity).
+Qed.
+
+(** Every [fenc] output is a valid ciphertext text (each symbol is [mshift m26 _ _], a residue). *)
+Lemma fenc_is_text :
+  forall pi s msg, Forall (in_range m26) (fenc m26 (rk2_shift pi) (rk2_next pi) s msg).
+Proof.
+  intros pi s msg. revert s.
+  induction msg as [| pm ms IH]; intros s; [ constructor | ].
+  cbn [fenc]. constructor.
+  - unfold m26. apply mshift_in_range. lia.
+  - apply IH.
+Qed.
+
+(** Round-trip DERIVED from the library core: no bespoke induction, just [feedback_roundtrip]
+    (the shared-step corollary, [R := eq]).  The enc-instance equality is definitional; the
+    dec-instance equality is discharged by [fenc_is_text] (the ciphertext is all residues). *)
+Theorem rimekey2_roundtrip_via_core :
+  forall pi primer msg, text msg -> rimekey2_dec pi primer (rimekey2_enc pi primer msg) = msg.
+Proof.
+  intros pi primer msg Hmsg.
+  unfold rimekey2_dec, rimekey2_enc.
+  rewrite <- (rimekey2_enc_is_fenc pi 0 0 primer msg).
+  rewrite <- (rimekey2_dec_is_fdec pi _ 0 0 primer (fenc_is_text pi (0,0,primer) msg)).
+  apply (feedback_roundtrip m26 (rk2_shift pi) (rk2_next pi) (0, 0, primer) msg).
+  exact Hmsg.
 Qed.
