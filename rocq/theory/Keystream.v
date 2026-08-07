@@ -4,6 +4,7 @@ From Stdlib Require Import Lia.
 Import ListNotations.
 
 Require Import RocqProofs.CipherTheory.
+Require Import RocqProofs.FeedbackCipher.
 
 Open Scope Z_scope.
 
@@ -24,7 +25,7 @@ Open Scope Z_scope.
 
     ** Headline results.
 
-    Generic model:
+    Generic model (now lifted to [RocqProofs.FeedbackCipher], parametric over the modulus):
     - [feedback_roundtrip_gen] : the one generic round-trip -- given enc's and dec's step agree on
                                  the shift and next-state for equal recovered symbols (as an explicit
                                  state-coupling relation [R]), dec inverts enc on any all-residue msg.
@@ -68,92 +69,18 @@ Definition m10 : Z := 10.
 Definition letter (x : Z) : Prop := in_range m26 x.
 Definition text (xs : list Z) : Prop := Forall letter xs.
 
-(** * 1. The generic stateful / feedback cipher *)
+(** * 1. The generic stateful / feedback cipher (lifted to [RocqProofs.FeedbackCipher])
 
-(** ** The model
+    The generic model -- the state-carrying [fenc]/[fdec] and the round-trip lemmas
+    [feedback_roundtrip_gen] / [feedback_roundtrip] -- now lives in the reusable library
+    [RocqProofs.FeedbackCipher], parametric over the alphabet modulus.  It is cipher-agnostic: at
+    each symbol a [shift : S -> Z] reads the shift off the state alone (so decryption can recompute
+    it) and a [next : S -> Z -> S] advances the state on the recovered plaintext symbol (feedback).
+    The instances below apply it at [p = m26].
 
-    A feedback cipher carries a state [S].  At each symbol, [eshift : S -> Z] reads the shift off the
-    state (it must depend on state ALONE, so decryption -- which does not yet know the plaintext --
-    can compute the same shift), and [enext : S -> Z -> S] advances the state using the recovered /
-    plaintext symbol (this is where feedback enters).  Decryption mirrors it with [dshift]/[dnext].
-    This one signature spans the whole feedforward->feedback spectrum:
-
-      - feedforward (senc)  : [S = nat]; [eshift i = sched i]; [enext i _ = S i] (ignores plaintext);
-      - feedback (autokey)  : [S = list Z] (FIFO); [eshift (k::_) = k]; [enext q m = tail q ++ [m]];
-      - PRNG register (gromark) : the schedule is a pure function of the primer -- an instance of the
-                              feedforward case with [sched = ]the Gromark digit schedule. *)
-
-Section Feedback.
-  Context {S : Type}.
-  Variable eshift : S -> Z.
-  Variable enext  : S -> Z -> S.
-  Variable dshift : S -> Z.
-  Variable dnext  : S -> Z -> S.
-
-  Fixpoint fenc (s : S) (msg : list Z) : list Z :=
-    match msg with
-    | [] => []
-    | m :: ms => mshift m26 (eshift s) m :: fenc (enext s m) ms
-    end.
-
-  Fixpoint fdec (s : S) (ct : list Z) : list Z :=
-    match ct with
-    | [] => []
-    | c :: cr =>
-        let m := munshift m26 (dshift s) c in
-        m :: fdec (dnext s m) cr
-    end.
-End Feedback.
-
-(** ** The one generic round-trip
-
-    Enc and dec need not use the same state type of values; they only need to stay COUPLED by a
-    relation [R] such that coupled states (i) agree on the shift and (ii) stay coupled after each
-    advances on the recovered plaintext symbol.  These are exactly the honest hypotheses. *)
-Section FeedbackRT.
-  Context {S : Type}.
-  Variable eshift : S -> Z.
-  Variable enext  : S -> Z -> S.
-  Variable dshift : S -> Z.
-  Variable dnext  : S -> Z -> S.
-  Variable R : S -> S -> Prop.
-  Hypothesis Hshift : forall se sd, R se sd -> eshift se = dshift sd.
-  Hypothesis Hnext  : forall se sd m, R se sd -> R (enext se m) (dnext sd m).
-
-  Lemma feedback_roundtrip_gen :
-    forall msg se sd,
-      R se sd ->
-      text msg ->
-      fdec dshift dnext sd (fenc eshift enext se msg) = msg.
-  Proof.
-    induction msg as [| m ms IH]; intros se sd HR Htext.
-    - reflexivity.
-    - inversion Htext as [| ? ? Hm Hrest]; subst.
-      simpl.
-      rewrite (Hshift se sd HR).
-      rewrite mshift_correct by exact Hm.
-      rewrite (IH (enext se m) (dnext sd m)).
-      + reflexivity.
-      + apply Hnext. exact HR.
-      + exact Hrest.
-  Qed.
-End FeedbackRT.
-
-(** The shared-step corollary: when enc and dec use the SAME shift/next and the SAME start state,
-    the coupling relation is equality and both hypotheses hold trivially.  Every instance below is
-    of this shared-step form; [feedback_roundtrip] is the workhorse they all reduce to. *)
-Theorem feedback_roundtrip :
-  forall {S : Type} (shiftf : S -> Z) (nextf : S -> Z -> S) (s0 : S) (msg : list Z),
-    text msg ->
-    fdec shiftf nextf s0 (fenc shiftf nextf s0 msg) = msg.
-Proof.
-  intros S shiftf nextf s0 msg Htext.
-  apply (feedback_roundtrip_gen shiftf nextf shiftf nextf eq).
-  - intros se sd Hr. subst. reflexivity.
-  - intros se sd m Hr. subst. reflexivity.
-  - reflexivity.
-  - exact Htext.
-Qed.
+    Recall (from the library):
+      - [fenc p shift next s0 msg] / [fdec p shift next s0 ct] : the state-carrying cipher;
+      - [feedback_roundtrip p shift next s0 msg] : dec inverts enc on any all-residue [msg]. *)
 
 (** * 2. Instance (a): the fixed-schedule stream cipher (FEEDFORWARD) *)
 
@@ -164,7 +91,7 @@ Definition ff_next : nat -> Z -> nat := fun i _ => S i.
 
 Lemma fenc_is_senc_gen :
   forall (sched : nat -> Z) msg i,
-    fenc (ff_shift sched) ff_next i msg
+    fenc m26 (ff_shift sched) ff_next i msg
     = mapi_from (fun j x => mshift m26 (sched j) x) i msg.
 Proof.
   intros sched msg. induction msg as [| x xs IH]; intro i; simpl.
@@ -174,14 +101,14 @@ Qed.
 
 Lemma fenc_is_senc :
   forall sched msg,
-    fenc (ff_shift sched) ff_next 0%nat msg = senc m26 sched msg.
+    fenc m26 (ff_shift sched) ff_next 0%nat msg = senc m26 sched msg.
 Proof.
   intros sched msg. unfold senc, mapi. apply fenc_is_senc_gen.
 Qed.
 
 Lemma fdec_is_sdec_gen :
   forall (sched : nat -> Z) ct i,
-    fdec (ff_shift sched) ff_next i ct
+    fdec m26 (ff_shift sched) ff_next i ct
     = mapi_from (fun j x => munshift m26 (sched j) x) i ct.
 Proof.
   intros sched ct. induction ct as [| c cr IH]; intro i; simpl.
@@ -191,7 +118,7 @@ Qed.
 
 Lemma fdec_is_sdec :
   forall sched ct,
-    fdec (ff_shift sched) ff_next 0%nat ct = sdec m26 sched ct.
+    fdec m26 (ff_shift sched) ff_next 0%nat ct = sdec m26 sched ct.
 Proof.
   intros sched ct. unfold sdec, mapi. apply fdec_is_sdec_gen.
 Qed.
@@ -206,7 +133,7 @@ Theorem senc_is_feedback_instance :
 Proof.
   intros sched msg Htext.
   rewrite <- fenc_is_senc, <- fdec_is_sdec.
-  apply (feedback_roundtrip (ff_shift sched) ff_next 0%nat msg Htext).
+  apply (feedback_roundtrip m26 (ff_shift sched) ff_next 0%nat msg Htext).
 Qed.
 
 (** * 3. Instance (b): Autokey (plaintext FEEDBACK) *)
@@ -220,8 +147,8 @@ Definition ak_shift (q : list Z) : Z :=
 Definition ak_next (q : list Z) (m : Z) : list Z :=
   match q with [] => [m] | _ :: qr => qr ++ [m] end.
 
-Definition autokey_enc (key msg : list Z) : list Z := fenc ak_shift ak_next key msg.
-Definition autokey_dec (key ct  : list Z) : list Z := fdec ak_shift ak_next key ct.
+Definition autokey_enc (key msg : list Z) : list Z := fenc m26 ak_shift ak_next key msg.
+Definition autokey_dec (key ct  : list Z) : list Z := fdec m26 ak_shift ak_next key ct.
 
 (** Autokey is the FIFO feedback instance; enc and dec share the step, so [R = eq]. *)
 Theorem autokey_is_feedback_instance :
@@ -230,7 +157,7 @@ Theorem autokey_is_feedback_instance :
     autokey_dec key (autokey_enc key msg) = msg.
 Proof.
   intros key msg Htext. unfold autokey_dec, autokey_enc.
-  apply (feedback_roundtrip ak_shift ak_next key msg Htext).
+  apply (feedback_roundtrip m26 ak_shift ak_next key msg Htext).
 Qed.
 
 (** The FIFO model realizes the textbook keystream [key ++ msg]: the shift applied at position [i]
@@ -246,7 +173,7 @@ Fixpoint ak_spec_ks (ks msg : list Z) : list Z :=
 Lemma autokey_enc_is_keystream_gen :
   forall msg q,
     q <> [] ->
-    fenc ak_shift ak_next q msg = ak_spec_ks (q ++ msg) msg.
+    fenc m26 ak_shift ak_next q msg = ak_spec_ks (q ++ msg) msg.
 Proof.
   induction msg as [| m ms IH]; intros q Hq; simpl.
   - destruct q; reflexivity.

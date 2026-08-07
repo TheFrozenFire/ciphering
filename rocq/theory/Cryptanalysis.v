@@ -23,9 +23,10 @@ Open Scope Z_scope.
 
     1. LINEARITY (Hill / Affine) -> KNOWN-PLAINTEXT.  A purely *linear* cipher [c = a*p + b] is
        recovered from known plaintext: TWO plaintext-ciphertext pairs whose plaintext difference is
-       invertible mod 26 DETERMINE the key [(a,b)] uniquely.  We prove the headline uniqueness
-       ([affine_key_determined]) parametrically over any modulus, and the attacker's explicit
-       recovery formula ([affine_recover_a]).  This is the weakness Glacis's deliberately-nonlinear
+       invertible mod 26 DETERMINE the key [(a,b)] uniquely.  The headline uniqueness
+       ([RocqProofs.ModularArithmetic.affine_key_determined], parametric over any modulus) and the
+       attacker's explicit recovery formula ([affine_recover_a]) now live in the reusable library;
+       we instantiate them at [m26] below.  This is the weakness Glacis's deliberately-nonlinear
        S-box avoids: a nonlinear confusion layer breaks the linear-algebra that solves for the key.
 
     2. FREQUENCY (Substitution).  A fixed alphabet permutation merely RELABELS the frequency
@@ -63,61 +64,12 @@ Open Scope Z_scope.
     equations kills [b], leaving [(a1 - a2)*(p1 - p2) = 0 (mod m)].  Multiplying by [dinv] cancels
     [(p1 - p2)] (its inverse), forcing [a1 = a2 (mod m)].  Back-substituting into the first equation
     recovers [b1 = b2 (mod m)].  The [dinv] hypothesis is the linear cipher's fatal gift: its own
-    invertibility is what lets the attacker solve for the key. *)
-Lemma affine_key_determined :
-  forall (m p1 p2 a1 b1 a2 b2 dinv : Z),
-    m > 0 ->
-    ((p1 - p2) * dinv) mod m = 1 ->
-    (a1 * p1 + b1) mod m = (a2 * p1 + b2) mod m ->
-    (a1 * p2 + b1) mod m = (a2 * p2 + b2) mod m ->
-    a1 mod m = a2 mod m /\ b1 mod m = b2 mod m.
-Proof.
-  intros m p1 p2 a1 b1 a2 b2 dinv Hm Hinv Heq1 Heq2.
-  (* Difference of the two agreement equations at each point kills b. *)
-  assert (Hd1 : ((a1 * p1 + b1) - (a2 * p1 + b2)) mod m = 0).
-  { rewrite Zminus_mod, Heq1, Z.sub_diag. reflexivity. }
-  assert (Hd2 : ((a1 * p2 + b1) - (a2 * p2 + b2)) mod m = 0).
-  { rewrite Zminus_mod, Heq2, Z.sub_diag. reflexivity. }
-  (* Their difference isolates (a1-a2)*(p1-p2) = 0 (mod m). *)
-  assert (Hprod : ((a1 - a2) * (p1 - p2)) mod m = 0).
-  { replace ((a1 - a2) * (p1 - p2))
-      with (((a1 * p1 + b1) - (a2 * p1 + b2)) - ((a1 * p2 + b1) - (a2 * p2 + b2))) by ring.
-    rewrite Zminus_mod, Hd1, Hd2. reflexivity. }
-  (* Multiply by dinv to cancel (p1-p2): a1 = a2 (mod m). *)
-  assert (Ha : a1 mod m = a2 mod m).
-  { apply Z.cong_iff_0.
-    transitivity (((a1 - a2) * ((p1 - p2) * dinv)) mod m).
-    - rewrite Zmult_mod, Hinv, Z.mul_1_r, Zmod_mod. reflexivity.
-    - replace ((a1 - a2) * ((p1 - p2) * dinv)) with (((a1 - a2) * (p1 - p2)) * dinv) by ring.
-      rewrite Zmult_mod, Hprod, Z.mul_0_l, Zmod_0_l. reflexivity. }
-  split; [ exact Ha |].
-  (* Back-substitute a1 = a2 into the first equation: b1 = b2 (mod m). *)
-  apply Z.cong_iff_0.
-  replace (b1 - b2) with (((a1 * p1 + b1) - (a2 * p1 + b2)) - (a1 - a2) * p1) by ring.
-  rewrite Zminus_mod, Hd1.
-  assert (Ha0 : (a1 - a2) mod m = 0) by (apply Z.cong_iff_0; exact Ha).
-  rewrite Zmult_mod, Ha0, Z.mul_0_l, Zmod_0_l; simpl; reflexivity.
-Qed.
+    invertibility is what lets the attacker solve for the key.
 
-(** THE ATTACKER'S FORMULA.  Given the ciphertexts [c1 = (a*p1+b) mod m] and [c2 = (a*p2+b) mod m]
-    of the true key [(a,b)] on two plaintexts, and the inverse [dinv] of [p1-p2], the quantity
-    [((c1 - c2) * dinv) mod m] EQUALS [a mod m] — the attacker computes the multiplier directly.
-    (The additive part is then [b = c1 - a*p1].)  This is [affine_key_determined] made
-    constructive: not merely "the key is unique" but "here is the key". *)
-Lemma affine_recover_a :
-  forall (m a b p1 p2 dinv : Z),
-    m > 0 ->
-    ((p1 - p2) * dinv) mod m = 1 ->
-    ((( (a * p1 + b) mod m) - ((a * p2 + b) mod m)) * dinv) mod m = a mod m.
-Proof.
-  intros m a b p1 p2 dinv Hm Hinv.
-  rewrite Zmult_mod.
-  rewrite <- Zminus_mod.
-  rewrite <- Zmult_mod.
-  replace ((a * p1 + b) - (a * p2 + b)) with (a * (p1 - p2)) by ring.
-  replace (a * (p1 - p2) * dinv) with (a * ((p1 - p2) * dinv)) by ring.
-  rewrite Zmult_mod, Hinv, Z.mul_1_r, Zmod_mod. reflexivity.
-Qed.
+    The general lemmas [affine_key_determined] (uniqueness) and [affine_recover_a] (the attacker's
+    recovery formula) now live in [RocqProofs.ModularArithmetic], parametric over the modulus;
+    they are in scope here via the [Require Import RocqProofs.ModularArithmetic] above.  Below we
+    only pin the concrete mod-26 instance. *)
 
 (** A concrete mod-26 instance, pinned by computation (the same case CAS reproduces).
     True key [a=5, b=8]; known pairs [(H=7, .), (E=4, .)]; [p1 - p2 = 3], [3^{-1} = 9 (mod 26)].
@@ -191,7 +143,7 @@ Qed.
     transparent to either single-invariant attack.  That gap between "escapes the classical breaks"
     and "is secure" is precisely the design space a novel scheme must fill with a nonlinear S-box
     (against linearity, part 1) and a branch-number >= 2 diffusion layer
-    (theory/Fractionation.diffusion_branch_two, against the transposition's branch number 1). *)
+    (RocqProofs.Fractionation.diffusion_branch_two, against the transposition's branch number 1). *)
 Theorem spn_necessity :
   (* (a) SUBSTITUTION alone is transparent to frequency analysis. *)
   (forall (sigma : list nat) (msg : list Z),
