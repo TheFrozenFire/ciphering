@@ -282,20 +282,32 @@ Definition C_rimekey4_add : CipherCost :=
     (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
 
 (** RIMEKEY4-NONLINEAR (swap the two strip entries the feedback indexes).  The linear strip-off
-    that unwinds the additive family FAILS here
+    that unwinds the ADDITIVE family FAILS here
     ([Rimekey4Cryptanalysis.rimekey4_nonlinear_resists_additive_attack]): the swap table is a
-    message-history-dependent permutation with no public accumulator to subtract.  The substitution
-    is TIME-VARYING, so cribs do not pool into ANY fixed table — neither the 26-entry monoalphabetic
-    pool nor the 676-entry bigram pool CLOSES (cas/48 measures the pooling conflicts).  We record the
-    KP bar STRICTLY ABOVE the bigram's 676 as a [LowerBound] (the fixed-table shortcuts are closed;
-    the residual cost is the whole schedule, not a single table) — the HONEST direction, never
-    [Exact].  co is [LowerBound] 1 (the keyless additive break does not transfer).  The COST of this
-    rung — a LOST bounded error window (unbounded forward, [Rimekey4.rk4_swap_error_unbounded_forward])
-    — is carried on the FRONTIER (EffortSecurityFrontier.v), not this attack-cost map. *)
+    message-history-dependent permutation with no public ACCUMULATOR to subtract — so the additive
+    (co) break does not transfer, and co stays [LowerBound] 1.
+
+    BUT the known-plaintext bar UNWINDS.  Task #16 (Rimekey4Attack.v) resolved the former [kp = 677]
+    PLACEHOLDER — it was never a proven crib-count lower bound, only "past 676 no FIXED table
+    closes".  The structural break: [adv_swap] swaps strip cells at indices [s] and [s+1] where [s]
+    is the PUBLIC feedback, NOT the secret read-off [k].  So the ENTIRE transposition schedule is
+    ciphertext-derived — the attacker replays it keyless ([rk4_swap_state_recovery],
+    [swap_tables_track_dec]) — and each crib reads a cell of the current table, which is a PUBLIC
+    permutation of the STARTING table [alph0].  Cribs therefore pool ENTRYWISE into the 26-entry
+    starting alphabet exactly as the fixed monoalphabetic family
+    ([rk4_swap_crib_reads_alph0_entry]; [KnownPlaintext.kp_full_recovery_at_26]).  The time-varying
+    substitution is an invertible public relabelling cribs see straight through: cribs-to-full-
+    recovery = 26, NOT 677.  So the swap rung does NOT beat the monoalphabetic wall — its KP
+    coordinate is [26 Exact] (the same two-sided ceiling as Rimekey2), NOT 677.  cas/53 measures the
+    entrywise recovery (coupon-collector mean ~101 letters, ceiling 26) and Z3 confirms uniqueness on
+    scaled instances.  The COST of this rung — a LOST bounded error window (unbounded forward,
+    [Rimekey4.rk4_swap_error_unbounded_forward]) — is carried on the FRONTIER
+    (EffortSecurityFrontier.v); so on the attack-cost map the swap rung is coordinate-IDENTICAL to
+    Rimekey2 (it bought self-sync loss for NO attack-cost gain). *)
 Definition C_rimekey4_nl : CipherCost :=
   mkCipherCost tag_rimekey4_nl
     (mkCoord 1 LowerBound)   (* co: keyless additive break does not transfer (resists strip-off) *)
-    (mkCoord 677 LowerBound) (* kp: strictly above the bigram 676 — cribs do NOT pool (time-varying); pooling shortcuts closed (rimekey4_nonlinear_resists_additive_attack; cas/48) *)
+    (mkCoord 26 Exact)       (* kp: swap schedule is PUBLIC (keyed on feedback s, not read-off k), so cribs recover the STARTING alphabet entrywise — 26-entry ceiling, same as Rimekey2 (Rimekey4Attack: rk4_swap_state_recovery, rk4_swap_crib_reads_alph0_entry; KnownPlaintext.kp_full_recovery_at_26; cas/53) *)
     (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits keyed-alphabet state *)
     (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
 
@@ -317,14 +329,29 @@ Proof.
   intros [_ Hstrict]. unfold co, kp, ks, trail, C_rimekey4_add, C_rimekey_v1 in Hstrict. simpl in Hstrict. lia.
 Qed.
 
-(** THE NONLINEAR RUNG DOMINATES THE BIGRAM (kp 676 -> 677 strictly up; co/ks/trail tie).  The
-    time-varying keyed alphabet raises the known-plaintext bar past the bigram ceiling — the top of
-    the Rimekey ladder on the KP axis.  (LowerBound-flagged: the direction is proven / measured, not
-    an exact crib count.) *)
-Theorem rimekey4_nl_dominates_bigram : dominates C_rimekey4_nl C_rimekey_bigram.
+(** HONEST CORRECTION (task #16).  The nonlinear rung DOES NOT dominate the bigram — the former
+    claim rested on the [kp = 677] PLACEHOLDER, now resolved to [kp = 26] (Rimekey4Attack:
+    [rk4_swap_state_recovery], the swap schedule is public so cribs recover the starting alphabet
+    entrywise, ceiling 26).  In fact the swap rung is coordinate-IDENTICAL to Rimekey2, so the
+    BIGRAM (kp 676) DOMINATES it (kp 26 -> 676).  We prove BOTH directions honestly: the swap rung
+    does not dominate the bigram, and the bigram dominates the swap rung. *)
+Theorem rimekey4_nl_not_dominates_bigram : ~ dominates C_rimekey4_nl C_rimekey_bigram.
+Proof.
+  intros [Hw _]. unfold weakly_dominates, co, kp, ks, trail in Hw. simpl in Hw. lia.
+Qed.
+
+Theorem bigram_dominates_rimekey4_nl : dominates C_rimekey_bigram C_rimekey4_nl.
 Proof.
   apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
 Qed.
+
+(** The swap rung is coordinate-IDENTICAL to Rimekey2 on the attack-cost map: the self-modification
+    bought NO attack-cost gain (it only LOST self-sync, on the frontier).  Neither dominates the
+    other. *)
+Theorem rimekey4_nl_coincides_rimekey2 :
+  co C_rimekey4_nl = co C_rimekey2 /\ kp C_rimekey4_nl = kp C_rimekey2 /\
+  ks C_rimekey4_nl = ks C_rimekey2 /\ trail C_rimekey4_nl = trail C_rimekey2.
+Proof. unfold co, kp, ks, trail, C_rimekey4_nl, C_rimekey2. simpl. repeat split; reflexivity. Qed.
 
 (** *** The L-gram family (RimekeyLgram) — the BOUNDED-window generalization of the bigram.
 
@@ -359,11 +386,12 @@ Proof.
     | right; left; apply Nat.ltb_lt; vm_compute; reflexivity ].
 Qed.
 
-(** HEADLINE vs Rimekey4-nonlinear: on the ATTACK-COST map the two are INCOMPARABLE — the L-gram
-    (L=3) has HIGHER kp (17576 > 677) but the coordinates otherwise tie, so the L-gram DOMINATES
-    Rimekey4-nonlinear on this map.  The decisive difference — that the L-gram keeps a bounded error
+(** HEADLINE vs Rimekey4-nonlinear: the L-gram (L=3) DOMINATES Rimekey4-nonlinear on the attack-cost
+    map — HIGHER kp (17576 > 26, now even wider after the swap rung UNWOUND to kp 26 in task #16),
+    coordinates otherwise tie.  The decisive difference — that the L-gram keeps a bounded error
     window while Rimekey4 lost it — lives on the frontier (EffortSecurityFrontier.v), where it makes
-    the L-gram a CLEAN Pareto point and Rimekey4 a self-sync-sacrificing one. *)
+    the L-gram a CLEAN Pareto point and Rimekey4 a self-sync-sacrificing one.  (The L-gram's
+    dominance here STRENGTHENED: the gap widened from 17576-vs-677 to 17576-vs-26.) *)
 Theorem rimekey_lgram_dominates_rimekey4_nl : dominates C_rimekey_lgram C_rimekey4_nl.
 Proof.
   apply dominates_intro; unfold co, kp, ks, trail; simpl;
@@ -505,17 +533,20 @@ Proof.
   apply dominates_intro; unfold co, kp, ks, trail; simpl; lia.
 Qed.
 
-(** *** Rimekey4-nonlinear: the top of the KP ladder, incomparable to Glacis-2.
+(** *** Rimekey4-nonlinear: NOT the top of the KP ladder — it UNWOUND to Rimekey2's level.
 
-    The nonlinear rung dominates the bigram ([rimekey4_nl_dominates_bigram]); by transitivity it
-    dominates the whole lower Rimekey ladder — the widest known-plaintext bar of any hand cipher in
-    the corpus.  And, exactly as the bigram was, it is INCOMPARABLE to Glacis-2: the hand cipher
-    wins the (modeled) KP-crib axis, Glacis-2 wins the differential axis. *)
-Theorem rimekey4_nl_dominates_rimekey2 : dominates C_rimekey4_nl C_rimekey2.
+    Task #16 resolved the [kp = 677] placeholder to [kp = 26] (Rimekey4Attack): the swap schedule is
+    PUBLIC, so cribs recover the starting alphabet entrywise, exactly the monoalphabetic ceiling.  So
+    the swap rung does NOT dominate Rimekey2 — it is coordinate-IDENTICAL
+    ([rimekey4_nl_coincides_rimekey2]), hence neither dominates the other.  It sits at the SAME
+    attack-cost point as Rimekey2 (and BELOW the bigram, [bigram_dominates_rimekey4_nl]); the bigram
+    and the L-gram both dominate it on the KP axis.  It remains INCOMPARABLE to Glacis-2 (the hand
+    cipher wins the KP-crib axis 26 > 1, Glacis-2 wins the differential axis) — the incomparability
+    survives the correction, only the kp value changed (677 -> 26). *)
+Theorem rimekey4_nl_not_dominates_rimekey2 : ~ dominates C_rimekey4_nl C_rimekey2.
 Proof.
-  apply (dominates_trans C_rimekey4_nl C_rimekey_bigram C_rimekey2).
-  - exact rimekey4_nl_dominates_bigram.
-  - exact bigram_dominates_rimekey2.
+  intros [_ Hstrict]. unfold co, kp, ks, trail, C_rimekey4_nl, C_rimekey2 in Hstrict.
+  simpl in Hstrict. lia.
 Qed.
 
 Theorem glacis2_rimekey4_nl_incomparable :

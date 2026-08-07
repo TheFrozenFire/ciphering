@@ -38,7 +38,7 @@ Coordinates are `(value, flag)`. `E` = `Exact`, `L` = `LowerBound`, `U` = `Upper
 | **Rimekey non-affine** | 1 `L` | 26 `L` | 88 `L` | 0 `E` | `RimekeyNL.pi_quad_not_affine`, `quad_not_two_crib_determined` (affine 2-crib shortcut closed) |
 | **Rimekey bigram** | 1 `L` | 676 `L` | 88 `L` | 0 `E` | `RimekeyNL.rimekey3_feedback_not_through_sum`; kp ~676 pairs from cas/36 |
 | **Rimekey4 additive** | 0 `E` | 0 `E` | 9 `E` | 0 `E` | `Rimekey4Cryptanalysis.rimekey4_additive_unwinds` (keyless recovery); coincides with v1 (`rimekey4_add_coincides_v1`) |
-| **Rimekey4 nonlinear** | 1 `L` | 677 `L` | 88 `L` | 0 `E` | `Rimekey4Cryptanalysis.rimekey4_nonlinear_resists_additive_attack`; kp > 676 (`rimekey4_nl_dominates_bigram`); cas/48 |
+| **Rimekey4 nonlinear** | 1 `L` | 26 `E` | 88 `L` | 0 `E` | **UNWINDS (task #16):** swap schedule is PUBLIC (keyed on feedback, not read-off), so cribs recover the STARTING alphabet entrywise — kp = 26, same as Rimekey2, NOT 677. `Rimekey4Attack.rk4_swap_state_recovery`, `rk4_swap_crib_reads_alph0_entry`; `bigram_dominates_rimekey4_nl`; cas/53; smt/rk4_swap_recover.py |
 | **Rimekey L-gram (L=3)** | 1 `L` | 17576 `L` | 88 `L` | 0 `E` | `RimekeyLgram.lgram_kp_ceiling`, `lgram_code_injective` (26³ distinct-trigram ceiling); `rimekey_lgram_dominates_bigram` / `_rimekey4_nl`; cas/51 |
 | **Glacis-2 (R=10)** | 1 `L` | 1 `L` | 88 `L` | 10 `L` | `Glacis2Bound.glacis2_no_high_prob_trail`; trail = 2·floor(10/2) |
 | **Glacis-2 (R=28)** | 1 `L` | 1 `L` | 88 `L` | 28 `L` | `Glacis2Bound.glacis2_trail_below_2pow64` → (5/26)²⁸ < 2⁻⁶⁴; trail = 2·floor(28/2) |
@@ -77,14 +77,14 @@ least one. Proven as a strict partial order (irreflexive, transitive, asymmetric
   bar to the full ~26 monoalphabetic bar — the "affine shortcut closed" link), and
   `bigram_dominates_nonaff`.
 
-**Chain 1b — the Rimekey4 self-modifying-alphabet verdict** (task #11):
+**Chain 1b — the Rimekey4 self-modifying-alphabet verdict** (task #11, CORRECTED by task #16):
 
 ```
-   Rimekey4 nonlinear   (kp 677 — top of the KP ladder)
-        ▲
-        │ rimekey4_nl_dominates_bigram   (kp 676→677; cribs stop pooling into ANY fixed table)
-        │
    Rimekey bigram        (kp 676)
+        ▲
+        │ bigram_dominates_rimekey4_nl   (kp 676 > 26; swap schedule is PUBLIC — cribs POOL entrywise)
+        │
+   Rimekey4 nonlinear  ≡  Rimekey2   (kp 26 — UNWOUND: rimekey4_nl_coincides_rimekey2)
         ⋮
    Rimekey v1  ≡  Rimekey4 additive   (co 0, kp 0 — IDENTICAL: rimekey4_add_coincides_v1)
 ```
@@ -97,16 +97,26 @@ least one. Proven as a strict partial order (irreflexive, transitive, asymmetric
   `v1_not_dominates_rimekey4_add`). The additive self-modification adds **no** attack resistance —
   it does not even reach Rimekey2's wall. cas/48 confirms 0 mismatches / 3000 keyless trials, and
   that subtracting the public accumulator removes all crib-pool conflicts (→ 0).
-- **Nonlinear (swap) Rimekey4 DOMINATES the bigram** on the KP axis (`rimekey4_nl_dominates_bigram`,
-  kp 676→677 `LowerBound`): the swap table is a message-history-dependent permutation with no public
-  accumulator, so the linear strip-off *fails* (`rimekey4_nonlinear_resists_additive_attack`) and
-  cribs no longer pool into any fixed 26- or 676-entry table (cas/48: ~60 irreducible same-feedback
-  conflicts / length-100, vs 0 removable for additive). By transitivity it dominates the whole lower
-  ladder (`rimekey4_nl_dominates_rimekey2`). It is **incomparable to Glacis-2**
-  (`glacis2_rimekey4_nl_incomparable`), just as the bigram was — the widest KP bar of any hand
-  cipher here, but no differential guarantee. **Honest ceiling:** kp = 677 is a `LowerBound` meaning
-  "> 676, shortcuts closed," *not* an exact super-676 crib count — a wider KP gap, not
-  computer-strength; and it is paid for with a lost error window (carried on the frontier).
+- **Nonlinear (swap) Rimekey4 UNWINDS too** (task #16, the honest correction to the former
+  `kp = 677` placeholder). The linear strip-off that unwinds *additive* does fail on swap
+  (`rimekey4_nonlinear_resists_additive_attack`) — but that never proved a super-676 lower bound; it
+  was only "no *fixed* table closes." The decisive structural fact: `adv_swap` transposes strip cells
+  at indices `(s, s+1)` where **`s` is the PUBLIC feedback**, not the secret read-off `k`. So the
+  entire transposition schedule is ciphertext-derived — the attacker replays it keyless
+  (`Rimekey4Attack.rk4_swap_state_recovery`, `swap_tables_track_dec`) — and each crib reads one entry
+  of the fixed STARTING alphabet at a public index (`rk4_swap_crib_reads_alph0_entry`). Cribs
+  therefore **pool entrywise into the 26-entry starting table**, exactly as the fixed monoalphabetic
+  family (`KnownPlaintext.kp_full_recovery_at_26`): **kp = 26 `Exact`**, the SAME as Rimekey2, NOT
+  677. So the swap rung does **not** dominate the bigram — the **bigram dominates it**
+  (`bigram_dominates_rimekey4_nl`), and it is coordinate-identical to Rimekey2
+  (`rimekey4_nl_coincides_rimekey2`). It stays incomparable to Glacis-2
+  (`glacis2_rimekey4_nl_incomparable`, now kp 26 vs 1). cas/53 measures the entrywise recovery
+  (coupon-collector mean ~101 letters, worst 293, ceiling 26); smt/rk4_swap_recover.py confirms the
+  starting alphabet is UNIQUELY determined at full coverage on scaled instances. **Honest verdict:**
+  the swap self-modification adds **no** KP resistance over the fixed alphabet and **loses** the
+  bounded error window — on the frontier the bigram now strictly Pareto-dominates it
+  (`EffortSecurityFrontier.rimekey4_frontier_verdict`). State alone does not buy KP resistance when
+  the state transition is public.
 
 **Chain 1c — the L-gram bounded-window family** (task #14): the L-gram keys the shift on the last
 `L` ciphertext letters via `L` nested strip lookups (`RimekeyLgram.v`). **L=2 IS the bigram**
@@ -115,7 +125,8 @@ known-plaintext bar to the distinct-`L`-gram ceiling `26^L` (`lgram_kp_ceiling`,
 `lgram_code_injective` — the `L`-tuple generalization of `pair_code_injective`). We place L=3:
 kp = `26³ = 17576`, and prove `rimekey_lgram_dominates_bigram` (kp 676→17576) and, transitively,
 `rimekey_lgram_dominates_rimekey2`. Crucially it also **dominates Rimekey4-nonlinear** on this map
-(`rimekey_lgram_dominates_rimekey4_nl`, kp 677→17576) — *and* it does so while keeping a **bounded**
+(`rimekey_lgram_dominates_rimekey4_nl`, kp 26→17576 after the task-#16 unwind — the gap widened from
+17576-vs-677 to 17576-vs-26) — *and* it does so while keeping a **bounded**
 error window `L+1`, unlike Rimekey4 (that clean-frontier fact lives on `EffortSecurityFrontier.v`,
 §10). **Honest ceiling:** `26^L` is the *distinct-L-gram* count; the *full* `26^L` needs a
 *spreading* `pi` (`lgram_spread_condition`). A weak `pi` pools grams below the ceiling — proven
@@ -165,7 +176,7 @@ The atlas is a bookkeeping layer; its guarantees are exactly those of the cited 
 | kp = 26 (Rimekey2, non-affine) | **CAS-empirical `LowerBound`** | ~26 is the coupon-collector mean from `cas/36`; Rocq proves the monoalphabetic *structure* (`rimekey2_defeats_keyless_attack`), not the exact 26. |
 | kp = 676 (bigram) | **CAS-empirical `LowerBound`** | Rocq proves the feedback does not factor through the sum (`rimekey3_feedback_not_through_sum`); the ~676 pair count is measured in `cas/36`. |
 | co = 0 / kp = 0 (Rimekey4 additive) | **Proven `Exact`** | `rimekey4_additive_unwinds` — a keyless recovery inverts the additive family past the primer (the accumulator is public); it coincides with v1. |
-| kp = 677 (Rimekey4 nonlinear) | **`LowerBound`, "> 676, shortcuts closed"** | Rocq proves the linear strip-off *fails* (`rimekey4_nonlinear_resists_additive_attack`); the "cribs do not pool into any fixed table" claim is measured in `cas/48` (irreducible same-feedback conflicts). The 677 encodes "strictly past the bigram ceiling," **not** an exact crib count. |
+| kp = 26 (Rimekey4 nonlinear) | **Proven `Exact` (task #16, was a `677` placeholder)** | The former `677 LowerBound` was only "past 676, no *fixed* table closes" — never a proven super-676 crib count. Task #16 resolved it: the swap schedule is PUBLIC (transposes cells `(s, s+1)` keyed on the feedback `s`, not the read-off `k`), so the attacker replays it keyless (`Rimekey4Attack.rk4_swap_state_recovery`) and each crib pins one entry of the fixed STARTING alphabet (`rk4_swap_crib_reads_alph0_entry`). Cribs pool entrywise into the 26-entry starting table (`KnownPlaintext.kp_full_recovery_at_26`) — kp = 26, same as Rimekey2, `Exact`. Measured in cas/53 (mean ~101 letters), UNIQUE-recovery confirmed by smt/rk4_swap_recover.py. |
 | kp = 17576 (L-gram, L=3) | **`LowerBound`, distinct-`L`-gram ceiling** | Rocq proves the `L`-gram code is **injective** on residue `L`-tuples (`lgram_code_injective`, `lgram_kp_ceiling`), so cribs must cover distinct ciphertext `L`-grams — ceiling `26^L`. The *full* `26^L` needs a **spreading** `pi` (`lgram_spread_condition`); a weak `pi` collides grams (`lgram_weak_pi_collides`), so 17576 is the *ceiling*, not a guaranteed exact count. cas/51 measures the distinct-gram count. |
 | ks = 88 (26! alphabets) | **`LowerBound`, log-approx** | log2(26!) ≈ 88.38; the *keyspace-distinguishes* structure is proven (`key_distinguishes`), the bit count is arithmetic (cas/43). |
 | trail = 10, 28 (Glacis-2) | **Proven `LowerBound`, single-characteristic** | `glacis2_no_high_prob_trail` bounds each **trail** individually — **not** the differential (which sums trails, the "differential effect"), and the R=28 → 2⁻⁶⁴ point is pinned by `vm_compute`. See `Glacis2Bound.v`'s HONEST SCOPE header. |

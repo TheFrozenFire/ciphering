@@ -210,41 +210,47 @@ Theorem rimekey2_reduced_dist_separates :
   /\ reduction_dist (fun o : Z -> Z => rimekey2_enc o [0;0] [0;0;0]) adv_pos2_is_one pi_id = false.
 Proof. split; vm_compute; reflexivity. Qed.
 
-(** ** 3b. A TIME-VARYING keyed alphabet (Rimekey4-nonlinear) is CLOSER to a PRF — quantified.
+(** ** 3b. A TIME-VARYING keyed alphabet (Rimekey4-nonlinear) is NOT closer to a PRF — the swap
+       schedule is PUBLIC (task #16 correction).
 
     The honest ceiling above (§3) is that a FIXED 26-letter table is not a PRF: it is monoalphabetic
     in the feedback, so ~26 known-plaintext letters recover it entrywise ([RimekeyNL], the atlas
-    [kp = 26]).  Rimekey4-nonlinear ([Rimekey4Cryptanalysis]) narrows — but does NOT close — that gap.
+    [kp = 26]).  One might HOPE the SELF-MODIFYING alphabet of Rimekey4-nonlinear moves toward the PRF
+    ideal — and the EARLY read of it (a time-varying substitution: the same feedback [s] at two
+    positions yields DIFFERENT shifts, [Rimekey4.rk4_add_shifts_differ_at_equal_feedback]) suggested
+    the cribs no longer pool into a fixed table.  TASK #16 ([Rimekey4Attack.v]) checked this and found
+    the hope is FALSE.
 
-    The precise statement (proven in the atlas, imported as numbers here): the fixed-alphabet family
-    caps the known-plaintext bar at the size of ONE table (26 for Rimekey2, 676 for the bigram),
-    because every crib at feedback [s] teaches the SAME cell [pi(s)] — the cribs POOL.  The nonlinear
-    self-modification makes the effective substitution TIME-VARYING, so the same feedback [s] at two
-    positions yields DIFFERENT shifts ([Rimekey4.rk4_add_shifts_differ_at_equal_feedback]) and the
-    cribs no longer pool into any fixed table.  On the atlas KP axis this lifts the bar STRICTLY past
-    the bigram's 676 ([AttackCostAtlas.rimekey4_nl_dominates_bigram], kp 676 -> 677 as a LowerBound).
+    The precise (corrected) statement: the swap update advances the strip by a transposition keyed on
+    the PUBLIC feedback [s] (indices [s], [s+1]), NOT on the secret read-off.  So the ENTIRE schedule
+    of transpositions is ciphertext-derived — an attacker replays it keyless
+    ([Rimekey4Attack.rk4_swap_state_recovery], [swap_tables_track_dec]).  Each step's table is a
+    PUBLIC permutation of the fixed STARTING alphabet, so a crib reads one entry of that starting
+    alphabet at a public index ([rk4_swap_crib_reads_alph0_entry]): the cribs DO pool — into the
+    26-entry starting table — exactly as the fixed monoalphabetic family.  On the atlas KP axis the
+    swap rung therefore sits at [kp = 26], the SAME as Rimekey2, NOT above the bigram's 676
+    ([AttackCostAtlas.bigram_dominates_rimekey4_nl]).
 
-    In PRF language: a PRF's output is (computationally) INDEPENDENT across distinct queries — knowing
-    the oracle at [s] tells you nothing about it at [s].  A fixed keyed alphabet is the OPPOSITE — the
-    oracle at [s] IS its value at [s], forever — which is exactly why [Adv_PRF(B(A))] is large (§3).
-    A time-varying alphabet moves TOWARD the PRF ideal: the response at feedback [s] depends on WHEN
-    [s] occurs (the carried state), so the fixed-table recovery no longer pins the oracle.  The gap to
-    a true PRF is quantifiably WIDER for the nonlinear Rimekey4 (KP bar > 676) than for any fixed-
-    alphabet rung (KP bar <= 676) — a strict improvement on the [Adv_PRF] premise's plausibility.
+    In PRF language: a PRF's output is (computationally) INDEPENDENT across distinct queries.  A fixed
+    keyed alphabet is the OPPOSITE — the oracle at [s] IS its value at [s], forever — which is why
+    [Adv_PRF(B(A))] is large (§3).  The time-varying alphabet does NOT escape this: because its state
+    schedule is PUBLIC, the fixed-starting-table recovery still pins the oracle in 26 cribs.  So the
+    self-modification does NOT move toward the PRF ideal on the KP axis — the gap is the SAME as the
+    fixed alphabet, not wider.  (And it is PAID FOR with a lost error window,
+    [Rimekey4.rk4_swap_error_unbounded_forward]; frontier [rimekey4_frontier_verdict] now shows the
+    bigram STRICTLY dominates it.)  The honest lesson: STATE alone does not buy PRF-likeness when the
+    state transition is public — you need the state to depend on a SECRET, which the swap schedule
+    does not.  The architecture stays reduction-sound (§§1-2 apply verbatim); the primitive is no
+    stronger than the fixed table on known plaintext. *)
 
-    HONEST CEILING (unchanged in kind, only in degree): this is STILL NOT a PRF.  The state evolution
-    is a small deterministic transposition of a 26-cell strip, publicly specified; it is a wider KP
-    gap, not the exponential independence a PRF demands — and it is PAID FOR with a lost error window
-    ([Rimekey4.rk4_swap_error_unbounded_forward]; frontier [rimekey4_frontier_verdict]).  The
-    architecture stays reduction-sound (§§1-2 apply verbatim with the time-varying alphabet as the
-    keyed primitive); the primitive is LESS classical than a fixed table but still classical. *)
-
-(** The quantified gap, as a coordinate fact (the KP bar the reduction's premise must overcome is
-    strictly larger for the time-varying alphabet than for the fixed bigram table).  The atlas
-    coordinates [AttackCostAtlas.C_rimekey_bigram] (kp 676) and [C_rimekey4_nl] (kp 677, a
-    LowerBound) carry the machine-checked numbers ([rimekey4_nl_dominates_bigram]); we restate the
-    strict inequality directly here to keep this file above the atlas in the build order. *)
-Remark time_varying_alphabet_widens_kp_gap : (676 < 677)%nat.
+(** The quantified (corrected) fact: the swap rung's KP bar is NOT above the bigram's — it EQUALS the
+    fixed monoalphabetic bar (26), because the public swap schedule lets cribs pool into the starting
+    alphabet.  The atlas coordinates [AttackCostAtlas.C_rimekey_bigram] (kp 676) and [C_rimekey4_nl]
+    (kp 26, now [Exact] after task #16) carry the machine-checked numbers
+    ([AttackCostAtlas.bigram_dominates_rimekey4_nl]); we restate the honest strict inequality directly
+    here (the time-varying alphabet did NOT widen the KP gap — the fixed bigram bar strictly exceeds
+    it) to keep this file above the atlas in the build order. *)
+Remark time_varying_alphabet_does_not_widen_kp_gap : (26 < 676)%nat.
 Proof. lia. Qed.
 
 (** ** 4. Note on Glacis-2 and PRP advantage (stated, not proven)

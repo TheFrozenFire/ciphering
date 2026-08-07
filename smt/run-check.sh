@@ -14,10 +14,12 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
-DRIVER="glacis2_trail.py"
+# The SMT track's probe drivers (each a self-contained z3 python script that prints SKIP+exit 0 if
+# z3 is missing, and DISAGREE on any mismatch).  Add new probes here.
+DRIVERS=(glacis2_trail.py rk4_swap_recover.py)
 
 # --- Solver/runner selection --------------------------------------------------------------------
-# We need z3's PYTHON bindings (the driver builds the DDT and encodes trails in the z3 python API).
+# We need z3's PYTHON bindings (the drivers build DDTs / encode constraints in the z3 python API).
 # Selection order, first that works wins:
 #   1. $SMT_PY set explicitly            -> honor it (word-split; CI images / power users)
 #   2. python3 with `import z3` already available -> run bare (no network, fastest)
@@ -25,23 +27,31 @@ DRIVER="glacis2_trail.py"
 #                                            ephemeral env; matches this repo's uv-for-Python rule)
 #   4. none                              -> SKIP (exit 0)
 run_driver() {
+  local driver="$1"
   if [[ -n "${SMT_PY:-}" ]]; then
     read -r -a RUNNER <<< "$SMT_PY"
-    echo "[smt] runner: \$SMT_PY override: $SMT_PY"
-    "${RUNNER[@]}" "$DRIVER"; return $?
+    echo "[smt] runner: \$SMT_PY override: $SMT_PY  ($driver)"
+    "${RUNNER[@]}" "$driver"; return $?
   fi
   if command -v python3 >/dev/null 2>&1 && python3 -c 'import z3' >/dev/null 2>&1; then
-    echo "[smt] runner: system python3 (z3 importable)"
-    python3 "$DRIVER"; return $?
+    echo "[smt] runner: system python3 (z3 importable)  ($driver)"
+    python3 "$driver"; return $?
   fi
   if command -v uv >/dev/null 2>&1; then
-    echo "[smt] runner: uv run --with z3-solver python3 (ephemeral z3)"
-    uv run --with z3-solver python3 "$DRIVER"; return $?
+    echo "[smt] runner: uv run --with z3-solver python3 (ephemeral z3)  ($driver)"
+    uv run --with z3-solver python3 "$driver"; return $?
   fi
   return 111   # sentinel: no runner at all
 }
 
-out="$(run_driver 2>&1)"; rc=$?
+out=""; rc=0
+for driver in "${DRIVERS[@]}"; do
+  dout="$(run_driver "$driver" 2>&1)"; drc=$?
+  out+="$dout"$'\n'
+  # 111 (no runner) is uniform across drivers — record and stop; SKIP handling below.
+  if [[ $drc -eq 111 ]]; then rc=111; break; fi
+  [[ $drc -ne 0 ]] && rc=$drc
+done
 echo "$out"
 
 if [[ $rc -eq 111 ]]; then

@@ -144,6 +144,73 @@ known-plaintext gain is bought with message-level fragility that grows with mess
 
 ---
 
+## Part A″ — The L-gram sweep and the practical ceiling on L (task #15)
+
+The L-gram (`RimekeyLgram.v`, THEORY §27) generalizes the v1/bigram progression to a tunable
+lookback `L`: the shift is keyed on the last `L` ciphertext letters through `L` nested `pi`
+look-ups, buying a `26^L` distinct-`L`-gram known-plaintext requirement while keeping a **proven
+bounded, self-correcting** error window `L+1`. `usability/sim_lgram.py` sweeps `L = 1..5` reusing
+this file's model inputs (plus one stated new assumption — a *nested* strip read costs slightly more
+than an independent one: `NEST_TIME_FACTOR = 1.15`, `NEST_ERR_FACTOR = 1.25`). Cross-confirmed by the
+closed-form CAS witness `cas/52_lgram_usability.gp` (22/22). **SIMULATED, not live.**
+
+**SIMULATED per-symbol effort, swept L (default inputs):**
+
+| L | look-ups | err-window (proven `L+1`) | enc s/sym | dec s/sym | enc err/sym | dec err/sym |
+|---|---|---|---|---|---|---|
+| 1 (monogram) | 2 | 2 | 4.70 | 5.47 | 0.028 | 0.031 |
+| **2 (bigram)** | 4 | 3 | 8.74 | 9.51 | 0.052 | 0.055 |
+| **3** | 5 | 4 | 12.78 | **13.55** | 0.076 | **0.078** |
+| 4 | 6 | 5 | 16.82 | **17.59** | 0.098 | **0.101** |
+| 5 | 7 | 6 | 20.86 | 21.63 | 0.121 | 0.122 |
+
+Catastrophic message-failure is **flat 0 at every L and length** (the L-gram self-syncs at every
+`L` — the bounded window `L+1` is proven), the same flat-0 the self-syncing family enjoys, now
+generalized. There is **no** compounding-with-length collapse — that is Rimekey4's failure mode, not
+the L-gram's.
+
+**The practical hand-computability ceiling is `L = 3` (SIMULATED).** Under stated usability
+thresholds — dec ≤ 15 s/symbol **and** dec err ≤ 0.10/symbol — `L = 3` is the last usable rung
+(13.55 s/sym, 0.078 err/sym) and `L = 4` crosses the wall (17.6 s/sym, ~0.10 err/sym). Per-symbol
+time grows linearly in `L` (each step = one square-sum + one nested strip read ≈ +4.0 s/sym), so
+`L ≥ 4` puts each deciphered symbol at ~18 s and ~10 % slip — the rhythm collapses; that is a
+computer's job. `L = 2` (bigram) and `L = 3` are the paper-usable rungs.
+
+A cheaper memorizable rule does **not** exist on the KP-per-read axis (see
+`notes/rimekey-lgram-usability.md` Part 2): every rule that funnels the `L`-letter window through a
+single `mod 26` value before one `pi` read (running sum, keyed slide, position-weighted sum) collapses
+the KP bar to **26** regardless of `L`. The `L` nested reads are exactly what makes the shift depend
+on the whole `L`-gram; there is no free lunch. (Honest refinement: the fold's own depth-2 structure
+caps *algebraic* shift diversity at `676` for any `L ≥ 2`, so most of the `L>2` benefit is
+raw-crib-coverage `26^L`, not new key degrees of freedom.)
+
+### Live-trial protocol for the L-gram (NOT simulated — the way to measure the ceiling for real)
+
+The Part A protocol above extends directly to the L-gram; run it to turn the SIMULATED ceiling into
+a measured one. Additions specific to the L-gram:
+
+- **Materials:** the same tabula recta and the single keyed-alphabet strip `pi` (the L-gram uses one
+  strip applied `L` times, nested — no second strip, no state strip). Optionally an `L`-slot **window
+  mask** card slid along the ciphertext to expose exactly `c_{i-1}..c_{i-L}`.
+- **Fixed key:** primer `DO`; `pi` from `RIMEKEY CIPHER` (Card B). Run each operator at `L = 2` and
+  `L = 3` (the hand-doable rungs) and, to *measure* the wall, `L = 4`.
+- **Calibration vector:** the L=3 ciphertext for `HELLOWORLD` under `pi_swap01`, primer `DO`, is the
+  pinned Rocq vector `K S N A T C K W T C` = `[10;18;13;0;19;2;10;22;19;2]`
+  (`RimekeyLgram.lgram_ct3`). A run that does not reproduce it is a *procedure* error — discard and
+  re-run before timing. (`usability/rimekey_tool.py` checks any hand run against this.)
+- **Measure:** seconds/symbol and error rate at each `L`, plus the **error-window observation**: a
+  single ciphertext slip should corrupt exactly `{j..j+L}` (width `L+1`) and resync at `j+L+1`
+  (proven; the tool demonstrates it). Confirm the operator sees the bounded, self-correcting window —
+  this is the L-gram's whole robustness payoff over Rimekey4.
+- **Report** the measured dec s/sym and err/sym per `L` against the SIMULATED table above; the ceiling
+  is the largest `L` a real operator sustains under the same thresholds. The sim predicts `L = 3`.
+
+> Honest separation: the table and ceiling above are **SIMULATED** (Monte-Carlo from stated inputs +
+> the nested surcharge). This live protocol has **not** been run; it is the instrument to measure the
+> real ceiling. The error-window `L+1` it observes is **proven**, not simulated.
+
+---
+
 ## Part B — Frontier summary (hand-effort vs security gained)
 
 Hand-effort from Part A's look-up counts and memorization load; security from THEORY §§9-11

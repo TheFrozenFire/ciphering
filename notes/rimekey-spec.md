@@ -28,11 +28,45 @@ of the family (`THEORY.md` §§10–11, 25; the effort/security frontier):
   **destroys bounded self-synchronization** (a single garbled letter no longer heals; the error
   window goes from `{j,j+1,j+2}` to unbounded — `THEORY.md` §25, `Rimekey4Cryptanalysis.v`), and the
   usability study penalizes the extra look-ups. So Rimekey4 is *not* recommended for general use.
+- **The L-gram** (`RimekeyLgram.v`, §27) generalizes the bigram to a lookback `L`: key the shift on
+  the last `L` ciphertext letters through `L` nested `pi` look-ups. It reaches the known-plaintext
+  resistance Rimekey4 chased (`26^L` distinct-`L`-gram raw-crib requirement) **without** the
+  self-sync loss — its window stays a **proven bounded** `L+1` and it self-corrects
+  (`rimekey_lgram_error_resynchronizes`). It is the *clean* KP climb.
 
 Rimekey2 is the point where you get the ciphertext-only defeat and full **bounded error
 self-synchronization** for the least hand effort. Choose your keyed alphabet **non-affine** (a
 keyword-mixed row is naturally non-affine) so the affine two-crib shortcut is closed
 (`RimekeyNL.pi_quad_not_affine`, `Cryptanalysis.affine_key_determined`).
+
+### Does the L=3 L-gram REPLACE Rimekey2 as the sweet spot? (task #15 verdict, with numbers)
+
+**No for the default; yes as the recommended known-plaintext-threat variant** (replacing both the
+bigram and Rimekey4 in that role). The L=3 L-gram is a *clean Pareto improvement over the bigram and
+Rimekey4* — higher KP, proven-bounded window — **and** the usability sweep confirms it is hand-doable
+(`usability/sim_lgram.py`, cross-confirmed `cas/52_lgram_usability.gp` 22/22). But it does **not**
+unseat Rimekey2 as the minimum-effort baseline, because the decisive security jump (the
+ciphertext-only defeat) is already bought by Rimekey2 for the *least* hand effort; the L-gram spends
+more to buy a KP margin most threat models do not need. The numbers (SIMULATED dec, A26):
+
+| Variant | look-ups | err-window | dec s/sym | dec err/sym | KP requirement | Role |
+|---|---|---|---|---|---|---|
+| **Rimekey2** | 3 | 3 (proven) | **8.44** | 0.043 | ~26 crib letters | **default baseline** — cheapest ciphertext-only-secure rung |
+| bigram (L=2) | 4 | 3 (proven) | 10.04 | 0.054 | 676 raw bigrams | superseded by L=3 for KP |
+| **L-gram L=3** | 5 | 4 (proven) | **13.55** | 0.078 | `26³ = 17576` raw trigrams (algebraic cap 676) | **recommended KP-threat variant** |
+| Rimekey4 | 3 +advance | **unbounded** | 9.64 | 0.061 | **26** (BROKEN, #16) | **not recommended** (broken to Rimekey2's bar AND self-sync lost) |
+
+Verdict rationale: L=3 costs ~**+5.1 s/symbol over Rimekey2** (8.44 → 13.55 dec) and ~+0.035
+err/symbol for its KP climb — real but sustainable (it is under the ~15 s/sym hand-usability wall;
+`L = 4` is not, so **L=3 is also the ceiling of the L-axis**). Against a known-plaintext adversary it
+Pareto-dominates the bigram (out-secures at +1 look-up) and both out-secures **and** out-robusts
+Rimekey4 (`EffortSecurityFrontier.lgram_beats_rimekey4_nl_on_security_and_robustness`). So the
+recommendation is a **two-tier** one: *Rimekey2 non-affine as the default; escalate to the L=3 L-gram
+(not the bigram, not Rimekey4) when the threat model includes known-plaintext and the operator can
+absorb the extra ~5 s/symbol.* Honest KP caveat: the `26³` figure is the raw-trigram coverage a
+naive cribber needs; the fold's depth-2 structure caps *algebraic* shift diversity at `676` for any
+`L ≥ 2` (`notes/rimekey-lgram-usability.md` Part 2), so a structure-exploiting attacker faces closer
+to 676 than 17576 — still well above the bigram's raw-676 and Rimekey2's ~26.
 
 ---
 
@@ -213,9 +247,9 @@ symbols + 2 switches), then round-trips through Rimekey2.
 **Honest ceilings (do not oversell):**
 - **Monoalphabetic known-plaintext wall.** The feedback is a function of the *single* value
   `(c_{i-1}+c_{i-2}) mod 26`, so ~26 known-plaintext letters that sweep the feedback range recover
-  `π` entrywise (`THEORY.md` §10; the KP/unicity ruler, §24). Rimekey3 raises this toward 676 pairs
-  and Rimekey4-nonlinear past 676, but neither reaches computer-strength, and Rimekey4 pays with
-  unbounded error propagation.
+  `π` entrywise (`THEORY.md` §10; the KP/unicity ruler, §24). Rimekey3 raises this toward 676 pairs and
+  the L-gram to `26^L` (§27); Rimekey4-nonlinear does NOT help — it was broken (#16, §28) and unwinds to
+  the same kp=26 as Rimekey2 while also losing self-sync. None reach computer-strength.
 - **Frequency signature survives.** Expanding the alphabet dilutes but never destroys the English
   letter skew; the substitution-frequency weakness persists at every `m` (`Confusion.v`).
 - **Classical, not computer-strength.** Rimekey is a *hand* cipher: robust, aperiodic, and immune to
@@ -236,6 +270,12 @@ symbols + 2 switches), then round-trips through Rimekey2.
 | affine 2-crib shortcut closed | `RimekeyNL.pi_quad_not_affine` | `cas/33` |
 | bounded {j,j+1,j+2} self-sync | `Rimekey2.rimekey2_error_prefix_unaffected` | `cas/25` §3 |
 | ~26-crib KP ceiling | `THEORY.md` §10/§24, `KnownPlaintext.v` | `cas/46` |
+| L-gram round-trips (any π, any L) | `RimekeyLgram.rimekey_lgram_roundtrip` | `cas/51`, `usability/rimekey_tool.py` |
+| L-gram L=2 coincides with the bigram | `RimekeyLgram.rimekey_lgram_L2_is_bigram` | `cas/51` §2, tool |
+| L-gram bounded window `L+1` + resync | `RimekeyLgram.rimekey_lgram_error_resynchronizes` | `cas/51` §4, tool |
+| L-gram KP ceiling `26^L` (distinct L-grams) | `RimekeyLgram.lgram_kp_ceiling` | `cas/51` §6 |
+| L=3 test vector `[10;18;13;0;19;2;10;22;19;2]` | `RimekeyLgram.rimekey_lgram_L3_vector` | `cas/51` §3, `rimekey_tool.py` |
+| L-gram practical hand ceiling **L=3** (SIMULATED) | — (usability, not a theorem) | `usability/sim_lgram.py`, `cas/52` |
 | figure-shift layer round-trips | `RimekeyFigShift.figshift_roundtrip` | `cas/50` §1 |
 | encoded stream stays a 26-letter text | `RimekeyFigShift.figshift_stream_is_text` | `cas/50` §2 |
 | encode → cipher → decode = id | `RimekeyFigShift.figshift_cipher_roundtrip` | `cas/50` §3 |

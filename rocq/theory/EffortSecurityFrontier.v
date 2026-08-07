@@ -131,8 +131,12 @@ Definition E_rimekey4_add : EffortCost :=
   mkEffortCost tag_rimekey4_add 4 9 unbounded_window.
 
 (** Nonlinear Rimekey4 — 4 operations (read + swap-advance the strip), [26!] keyed alphabet
-    (~88 bits), and an UNBOUNDED window (the proven robustness collapse).  It buys the widest KP bar
-    (kp 677, [rimekey4_nl_dominates_bigram]) but PAYS with self-sync. *)
+    (~88 bits), and an UNBOUNDED window (the proven robustness collapse).  Task #16
+    ([Rimekey4Attack.v]) resolved its KP bar: the swap SCHEDULE is PUBLIC (keyed on the feedback,
+    not the read-off), so cribs recover the starting alphabet ENTRYWISE — kp = 26, the SAME as
+    Rimekey2, NOT the old 677 placeholder.  So it buys NO KP gain over the bigram (indeed sits BELOW
+    it) while PAYING with self-sync: the honest "costs everything, gains nothing on the map" point —
+    now STRICTLY dominated by the bigram on this plane. *)
 Definition E_rimekey4_nl : EffortCost :=
   mkEffortCost tag_rimekey4_nl 4 88 unbounded_window.
 
@@ -558,14 +562,41 @@ Proof.
     left. unfold lookups, eff, P_rimekey_v1, P_rimekey4_add, E_rimekey_v1, E_rimekey4_add. simpl. lia.
 Qed.
 
-(** *** 9b. NONLINEAR Rimekey4 does NOT Pareto-dominate the bigram — the robustness collapse blocks it.
+(** *** 9b. NONLINEAR Rimekey4 is STRICTLY DOMINATED by the bigram — the honest, damning verdict.
 
-    Nonlinear Rimekey4 is STRICTLY MORE SECURE than the bigram (kp 676 -> 677,
-    [rimekey4_nl_dominates_bigram]).  On a PURE security ranking it would dominate.  But on the
-    (effort, security) plane it does NOT Pareto-dominate the bigram, because its error window
-    REGRESSED (3 -> 1000, the lost self-sync): [effort_leq] fails (1000 > 3), so the security gain
-    does not translate into a Pareto win.  The two are INCOMPARABLE — nonlinear buys KP resistance at
-    the price of self-synchronization, exactly the trade the frontier is built to expose. *)
+    HISTORICAL NOTE (task #16 correction).  This section formerly read: "nonlinear Rimekey4 is
+    strictly more secure than the bigram (kp 676 -> 677) but does not Pareto-dominate it because its
+    error window regressed — so the two are INCOMPARABLE."  That rested on the [kp = 677] PLACEHOLDER.
+    Task #16 ([Rimekey4Attack.v]) resolved the placeholder to [kp = 26]: the swap schedule is PUBLIC
+    (keyed on the feedback [s], not the read-off [k]), so cribs recover the starting alphabet
+    entrywise — the SAME monoalphabetic bar as Rimekey2, BELOW the bigram's 676.  So the swap rung is
+    NOT more secure than the bigram; it is LESS secure on kp AND worse on the error window.  The
+    bigram therefore STRICTLY Pareto-DOMINATES it: cheaper/equal on every effort axis (4=4 lookups,
+    88=88 memory, 3 < 1000 window) and [>=] on every security axis with strict kp (676 > 26).  The
+    nonlinear self-modification "costs everything (self-sync), gains nothing (no KP over the fixed
+    alphabet)" — a fully dominated point, not an incomparable frontier one. *)
+
+(** The bigram Pareto-dominates nonlinear Rimekey4: equal/cheaper effort (strictly better window),
+    equal/greater security (strictly higher kp).  A clean strict domination. *)
+Theorem bigram_pareto_dominates_rimekey4_nl :
+  pareto_dominates P_rimekey_bigram P_rimekey4_nl.
+Proof.
+  split.
+  - (* effort_leq: bigram no harder on every axis (window 3 < 1000) *)
+    unfold effort_leq, eff, P_rimekey_bigram, P_rimekey4_nl,
+      E_rimekey_bigram, E_rimekey4_nl, lookups, memload, err_window, unbounded_window. simpl. lia.
+  - split.
+    + (* security weakly_dominates: bigram >= nonlinear on every axis (kp 676 >= 26) *)
+      unfold weakly_dominates, sec, P_rimekey_bigram, P_rimekey4_nl,
+        C_rimekey_bigram, C_rimekey4_nl, co, kp, ks, trail. simpl. lia.
+    + (* strict somewhere: bigram window 3 < nonlinear 1000 (effort), or kp 676 > 26 (security) *)
+      right. right. left.
+      unfold err_window, eff, P_rimekey_bigram, P_rimekey4_nl,
+        E_rimekey_bigram, E_rimekey4_nl, unbounded_window. simpl. lia.
+Qed.
+
+(** ...and nonlinear Rimekey4 does NOT Pareto-dominate the bigram: it is weaker on kp (26 < 676) AND
+    its window is worse (1000 > 3).  Both the effort and the security legs fail. *)
 Theorem rimekey4_nl_not_pareto_dominates_bigram :
   ~ pareto_dominates P_rimekey4_nl P_rimekey_bigram.
 Proof.
@@ -574,52 +605,46 @@ Proof.
   simpl in Heff. lia.
 Qed.
 
-(** ...and symmetrically the bigram does not Pareto-dominate nonlinear (nonlinear is strictly more
-    secure on kp).  So they are genuinely Pareto-INCOMPARABLE: the honest verdict. *)
-Theorem bigram_not_pareto_dominates_rimekey4_nl :
-  ~ pareto_dominates P_rimekey_bigram P_rimekey4_nl.
-Proof.
-  intros [_ [Hsec _]]. unfold weakly_dominates, sec, P_rimekey_bigram, P_rimekey4_nl,
-    C_rimekey_bigram, C_rimekey4_nl, co, kp, ks, trail in Hsec. simpl in Hsec. lia.
-Qed.
+(** *** 9c. The consolidated verdict, one theorem — BOTH self-modifying rungs are off the frontier.
 
-(** *** 9c. The consolidated verdict, one theorem.
-
-    (i) additive is a strict loss (v1 dominates it); (ii) nonlinear is strictly more secure than the
-    bigram YET does not Pareto-dominate it (its error window collapsed); (iii) nor does the bigram
-    dominate nonlinear.  So nonlinear Rimekey4 is a NEW, DISTINCT frontier point — Pareto-optimal in
-    the extended sense (nothing dominates it) but purchased with self-synchronization, NOT a free
-    upgrade over the bigram. *)
+    (i) additive is a strict loss (v1 dominates it); (ii) nonlinear, once its KP placeholder is
+    resolved (task #16, kp 26 not 677), is STRICTLY DOMINATED by the bigram — it lost self-sync
+    (window 1000 vs 3) for NO KP gain (26 < 676).  So NEITHER self-modifying rung is a frontier
+    point: the additive one coincides with v1's floor, the nonlinear one sits strictly below the
+    bigram.  The self-modification, in both flavours, was a dead end on the (effort, security)
+    plane. *)
 Theorem rimekey4_frontier_verdict :
-  pareto_dominates P_rimekey_v1 P_rimekey4_add /\           (* additive: off the frontier (dominated) *)
-  ~ pareto_dominates P_rimekey4_nl P_rimekey_bigram /\      (* nonlinear does NOT dominate bigram... *)
-  ~ pareto_dominates P_rimekey_bigram P_rimekey4_nl /\      (* ...nor bigram nonlinear: incomparable *)
-  (* the source of the incomparability: nonlinear's window regressed past the bigram's proven 3 *)
+  pareto_dominates P_rimekey_v1 P_rimekey4_add /\           (* additive: off the frontier (dominated by v1) *)
+  pareto_dominates P_rimekey_bigram P_rimekey4_nl /\        (* nonlinear: off the frontier (dominated by bigram) *)
+  ~ pareto_dominates P_rimekey4_nl P_rimekey_bigram /\      (* ...and nonlinear does NOT dominate the bigram *)
+  (* the source of the domination: nonlinear's window regressed past the bigram's proven 3 *)
   (err_window E_rimekey_bigram < err_window E_rimekey4_nl)%nat /\
-  (* while its KP security strictly exceeds the bigram's *)
-  (kp C_rimekey_bigram < kp C_rimekey4_nl)%nat.
+  (* while its KP security is NO BETTER than the bigram's — indeed below it (26 < 676) *)
+  (kp C_rimekey4_nl < kp C_rimekey_bigram)%nat.
 Proof.
   split; [ exact v1_pareto_dominates_rimekey4_add | ].
+  split; [ exact bigram_pareto_dominates_rimekey4_nl | ].
   split; [ exact rimekey4_nl_not_pareto_dominates_bigram | ].
-  split; [ exact bigram_not_pareto_dominates_rimekey4_nl | ].
   split.
   - unfold err_window, E_rimekey_bigram, E_rimekey4_nl, unbounded_window. simpl. lia.
-  - unfold kp, C_rimekey_bigram, C_rimekey4_nl, co. simpl. lia.
+  - unfold kp, C_rimekey4_nl, C_rimekey_bigram, co. simpl. lia.
 Qed.
 
 (** ** 10. THE L-GRAM FRONTIER VERDICT — the CLEAN Pareto point Rimekey4 was not.
 
     The L-gram (L=3, [RimekeyLgram.v]) is the direct answer to the Rimekey4 verdict of section 9:
     it reaches HIGHER known-plaintext resistance than BOTH the bigram AND Rimekey4-nonlinear
-    (trigram ceiling [26^3 = 17576] vs 676 vs 677) — but, unlike Rimekey4, WITHOUT losing self-
+    (trigram ceiling [26^3 = 17576] vs 676 vs 26 — Rimekey4-nl UNWOUND to 26 in task #16) — but,
+    unlike Rimekey4, WITHOUT losing self-
     synchronization: its error window is a PROVEN BOUNDED [L + 1 = 4]
     ([RimekeyLgram.rimekey_lgram_error_resynchronizes]), not the unbounded 1000 sentinel.  We read
     this off the plane. *)
 
 (** *** 10a. The L-gram Pareto-DOMINATES Rimekey4-nonlinear — the headline.
 
-    Rimekey4-nonlinear pays for its KP gain with a blown-open window (1000).  The L-gram reaches a
-    STRICTLY HIGHER KP (17576 > 677) with a BOUNDED window (4 < 1000) and the SAME memory (88).  It
+    Rimekey4-nonlinear pays a blown-open window (1000) for NO KP gain (kp 26 after task #16).  The
+    L-gram reaches a STRICTLY HIGHER KP (17576 > 26) with a BOUNDED window (4 < 1000) and the SAME
+    memory (88).  It
     costs +1 lookup (5 vs 4) — but the error window improvement dominates: on the effort axis, the
     L-gram's window (4) beats Rimekey4's (1000), and lookups... are HIGHER (5 > 4), so [effort_leq]
     does NOT hold on lookups.  Hence the honest verdict is that the L-gram does NOT Pareto-dominate

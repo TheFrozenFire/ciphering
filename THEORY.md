@@ -728,3 +728,45 @@ concretely (`lgram_weak_pi_collides`: swap01 collides [0;1;2]/[1;0;2]). Hand cos
 the ceiling on how large an L a human can sustain is the next question (§ next). But the structural result is
 clean: the L-gram recovers Rimekey4's KP resistance WITHOUT the self-sync sacrifice, along a tunable curve
 window(L+1) vs KP(26^L), every point self-synchronizing.
+
+## 28. The hand-computability ceiling on L (make it real)
+
+The L-gram's cost is L nested strip lookups per symbol, growing hand-effort linearly in L. A Monte-Carlo
+usability simulation (`usability/sim_lgram.py`, cross-confirmed by `cas/52_lgram_usability.gp` 22/22), reusing
+§21's effort model plus one stated assumption (a nested read, holding the running fold, costs ~x1.15 time /
+x1.25 error over an independent one), sweeps L=1..5. Decipher cost rises ~4.0 s/symbol per rung: 9.5s at L=2
+(the bigram), 13.6s at L=3, 17.6s at L=4. Under a stated hand wall (<=15 s/symbol and <=10% per-symbol error)
+the **practical ceiling is L=3** (window 4, KP requirement 26^3=17576) — L=4 is a computer's job. Crucially,
+because the L-gram self-synchronizes at every L (the bounded window L+1 is proven), its catastrophic
+message-failure rate is flat 0 for every L and length, unlike Rimekey4's compounding-to-1. No cheaper
+memorizable rule reaches the same bar: any rule funneling the L-gram through a single residue before one keyed
+lookup collapses the KP bar to 26. An honest refinement found here: the nested fold's depth-2 structure caps
+its *algebraic* shift diversity at 676 for any L>=2, so the L>2 benefit is raw-crib coverage (26^L) rather
+than new key degrees of freedom — making L=3 the L-axis sweet spot for both usability and cryptanalytic
+reasons. Deliverables toward adoption: a reference cipher-slide tool (`usability/rimekey_tool.py`, validated
+against the Rocq vectors), a break-challenge (`notes/rimekey-challenge.md`), and a live-trial protocol. The
+canonical spec (`notes/rimekey-spec.md`) is now two-tier: Rimekey2 non-affine as the minimum-effort default,
+escalating to the L=3 L-gram (not the bigram, not Rimekey4) under a known-plaintext threat.
+
+## 29. Correction: nonlinear Rimekey4 unwinds (supersedes §25's "beats 676")
+
+The attack hunt (`rocq/theory/Rimekey4Attack.v`, 0-axiom; `cas/53_rimekey4_attack.gp`; `smt/rk4_swap_recover.py`)
+overturns §25's claim that nonlinear (swap) Rimekey4 beats the bigram's 676-crib bar. That claim rested on the
+kp=677 *placeholder* ("past 676, no fixed table closes"), which was never a proven lower bound. The truth is
+the opposite: the swap update transposes the two strip cells at indices `(s, s+1)` keyed on the **public**
+feedback `s = (c_{i-1}+c_{i-2}) mod 26`, NOT the secret read-off `k`. So the entire transposition schedule is
+ciphertext-derived — the attacker replays it with no key (`rk4_swap_state_recovery`, `swap_tables_track_dec`),
+and each crib reads one entry of the fixed *starting* alphabet at a public index
+(`rk4_swap_crib_reads_alph0_entry`). Cribs therefore pool entrywise into the 26-entry starting table exactly as
+Rimekey2: the true bar is **kp = 26**, not 677 (`rimekey4_swap_unwinds`, `rimekey4_nl_coincides_rimekey2`).
+Three tools agree: Rocq (0-axiom), PARI/GP (coupon-collector mean ~101 letters, ceiling 26), and a Z3
+uniqueness search on scaled instances. The correction cascades: the atlas coordinate C_rimekey4_nl kp goes
+677 LowerBound -> **26 Exact**; the bigram now DOMINATES the swap rung (`bigram_dominates_rimekey4_nl`, and on
+the frontier `bigram_pareto_dominates_rimekey4_nl`); the L-gram's dominance over it widens (17576 vs 26); and
+the PRF-gap claim in RimekeyPRF was inverted and corrected (`time_varying_alphabet_does_not_widen_kp_gap`).
+**The lesson — and the deeper design principle:** carrying state buys NO known-plaintext resistance when the
+state transition is PUBLIC; the transition must depend on a secret, which the swap schedule does not. Both
+Rimekey4 families (additive §25, nonlinear here) are honest negatives: self-modification with a public
+transition is a strict loss (no KP gain, bounded self-sync sacrificed). The L-gram (§27) is the vindicated
+answer — KP resistance 26^L with a *proven bounded* window, because its wider window is read directly from
+ciphertext rather than accumulated in public mutable state.

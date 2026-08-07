@@ -57,6 +57,30 @@ integer `lookups` coordinate is a *faithful* proxy for the SIMULATED effort, whi
 Pareto **order** over it survives the measurement (see caveats table). Rimekey4 is the slowest and
 most error-prone despite only 3 lookups, because its strip-advance is a costly STATE op.
 
+**The L-gram sweep and its practical hand-computability ceiling (task #15).** The L-gram
+(`RimekeyLgram.v`) parametrizes the ladder by lookback `L`: `L` nested strip look-ups per symbol for
+a `26^L` distinct-`L`-gram KP requirement, keeping a **proven** bounded self-correcting window `L+1`.
+`usability/sim_lgram.py` (cross-confirmed by `cas/52_lgram_usability.gp`, 22/22) sweeps it, reusing
+the same inputs plus one stated new assumption (a *nested* strip read costs ×1.15 time / ×1.25 error
+over an independent one):
+
+| L-gram | lookups | err_window (proven `L+1`) | SIMULATED dec s/sym | SIMULATED dec err/sym | KP ceiling `26^L` |
+|---|---|---|---|---|---|
+| L=1 (monogram) | 2 | 2 | 5.47 | 0.031 | 26 |
+| L=2 (= bigram) | 4 | 3 | 9.51 | 0.055 | 676 |
+| **L=3** | 5 | 4 | **13.55** | **0.078** | 17576 |
+| L=4 | 6 | 5 | 17.59 | 0.101 | 456976 |
+| L=5 | 7 | 6 | 21.63 | 0.122 | 11881376 |
+
+Per-symbol time grows **linearly** in `L` (each rung ≈ +4.0 s/symbol: one square-sum + one nested
+strip read). Under stated usability thresholds (dec ≤ 15 s/sym **and** dec err ≤ 0.10/sym) the
+**practical ceiling is `L = 3`** — the last usable rung; `L = 4` crosses both walls. Catastrophic
+message-failure is flat 0 at every L and length (self-syncing, unlike Rimekey4). So on the effort
+axis the L-gram is hand-usable through `L = 3` (`err_window = 4`, KP `17576`) and no further; `L ≥ 4`
+is a computer's job. **Honest KP refinement** (`notes/rimekey-lgram-usability.md`): the fold's depth-2
+structure caps *algebraic* shift diversity at `676` for any `L ≥ 2`, so the `L>2` gain is raw-crib
+coverage (`26^L`), not new key degrees of freedom — a further reason `L = 3` is the L-axis sweet spot.
+
 **The `err_window` coordinate, made a message-level number.** The modeled tuple carries `err_window`
 as a single integer (3 for the self-syncing family, `1000`-sentinel for Rimekey4). The sim turns that
 into the **message-level catastrophic-failure rate vs length** — the observable a human cares about:
@@ -87,7 +111,7 @@ differential-trail exponent — bigger is better on every one).
 | **Rimekey non-affine** | 3 | 88 | 3 | 1 | 26 | 88 | 0 | *coincides* with Rimekey2 on this grid (not a distinct point) |
 | **Rimekey bigram** | 4 | 88 | 3 | 1 | 676 | 88 | 0 | **Pareto-optimal** (buys the KP bar for +1 lookup) |
 | **Rimekey4 additive** | 4 | 9 | 1000\* | 0 | 0 | 9 | 0 | **DOMINATED by v1** (keyless-broken, yet costs +2 lookups and a blown-open window) |
-| **Rimekey4 nonlinear** | 4 | 88 | 1000\* | 1 | 677 | 88 | 0 | **Pareto-optimal but at a robustness cost** (widest KP bar; error window collapsed) |
+| **Rimekey4 nonlinear** | 4 | 88 | 1000\* | 1 | 26 | 88 | 0 | **BROKEN (#16 / §28) → DOMINATED by the bigram** (the swap schedule is keyed on the *public* feedback, so it unwinds to kp=26 = Rimekey2; it lost self-sync for ZERO KP gain — *not* the "widest KP bar" this row was first written to claim) |
 | **Rimekey L-gram (L=3)** | 5 | 88 | 4 | 1 | 17576 | 88 | 0 | **Pareto-optimal — the CLEAN KP climb** (highest KP, `err_window` stays a *proven* bounded `L+1 = 4`; +1 lookup over the bigram) |
 
 \* sentinel values for the OTP: a message-length key is unbounded memory and perfect secrecy is
@@ -191,25 +215,31 @@ v1** it crosses the decisive ciphertext-only line, and (free) closes the affine 
 the **bigram** only when the threat model includes known-plaintext and the operator can absorb the
 second strip lookup (2→4 lookups) to buy the 26→676 KP bar. **v1 is teaching-only.**
 
-## The Rimekey4 frontier verdict — a stronger-KP but error-fragile cipher (task #11)
+## The Rimekey4 frontier verdict — BOTH families broken (tasks #11, #16)
 
-The self-modifying keyed alphabet (`AttackCostAtlas` / `Rimekey4Cryptanalysis`) places two new points
-on the plane, and the frontier reads off the honest trade — accounting for the **error-window cost**
-the state incurs (`rimekey4_frontier_verdict`):
+> **CORRECTION (task #16 / §28).** This section originally read Rimekey4-nonlinear as a "stronger-KP but
+> error-fragile" *new Pareto point* (kp 676 → 677). That was wrong — it rested on the kp=677 *placeholder*,
+> which the attack hunt refuted. Nonlinear Rimekey4 was **broken**: its swap is keyed on the *public*
+> feedback, so it unwinds to **kp = 26 = Rimekey2**, NOT above the bigram. Corrected reading below.
+
+The self-modifying keyed alphabet (`AttackCostAtlas` / `Rimekey4Cryptanalysis` / `Rimekey4Attack`) places two
+new points on the plane, and BOTH are dominated — the state bought no known-plaintext resistance at all:
 
 - **Additive Rimekey4 is DOMINATED by v1 — off the frontier** (`v1_pareto_dominates_rimekey4_add`).
   It has the *same broken security* as v1 (keyless, `rimekey4_additive_unwinds`) but costs strictly
   more on every effort coordinate: +2 lookups (the extra strip advance) and a window that blew open
   (3 → unbounded). v1 is no harder to run, at least as secure, and strictly cheaper — so the additive
-  self-modification is a **strict loss**: it adds nothing and costs both effort and robustness. This is
-  the sharpest form of "additive adds nothing."
-- **Nonlinear Rimekey4 does NOT Pareto-dominate the bigram** despite being *strictly more secure*
-  (kp 676 → 677, `rimekey4_nl_dominates_bigram`) — because its error window **regressed** from a
-  proven 3 to unbounded. `effort_leq` fails (1000 > 3), so the security gain does not translate into a
-  Pareto win (`rimekey4_nl_not_pareto_dominates_bigram`); nor does the bigram dominate it
-  (`bigram_not_pareto_dominates_rimekey4_nl`). They are **incomparable**: nonlinear buys the widest KP
-  bar at the price of self-synchronization. It is a **new, distinct Pareto point** (nothing dominates
-  it), but *purchased with error-fragility*, not a free upgrade over the bigram.
+  self-modification is a **strict loss**: it adds nothing and costs both effort and robustness.
+- **Nonlinear Rimekey4 is DOMINATED by the bigram** (`bigram_pareto_dominates_rimekey4_nl`). The swap
+  transposes strip cells keyed on the *public* feedback `s` (not the secret read-off), so the whole
+  schedule is ciphertext-derived: the attacker replays it keyless and cribs pool into the 26-entry
+  starting alphabet exactly as Rimekey2 — kp = **26**, not 677 (`Rimekey4Attack.rimekey4_swap_unwinds`;
+  `rimekey4_nl_coincides_rimekey2`). So it has the *same* KP bar as Rimekey2 (26) and the *worse* error
+  window (unbounded vs 3), and it costs more lookups — the bigram beats it on kp (676 > 26) AND on the
+  window (3 < unbounded). Nonlinear self-modification, like additive, bought **zero** known-plaintext
+  resistance and cost bounded self-sync: **the lesson is that state buys nothing when the state
+  transition is public — the transition must depend on a secret, which the swap schedule does not.** The
+  clean way to get KP resistance with a bounded window is the L-gram (§27), not self-modification.
 
 The verdict this exposes is exactly what the frontier is built to show: **a stronger-KP cipher can be
 worse on robustness, so "more secure on one axis" does not imply "Pareto-better."** Reach for nonlinear
