@@ -457,3 +457,32 @@ composes it against the S-box DDT number from §16 (Glacis's `sbox8`: DU = 5 ove
 5/26). Honest scope: branch >= 2 is general; branch 3 is generic-but-not-universal over Z/26 (the dy=13 drop);
 the full combinatorial R-round active-S-box count and the all-R avalanche theorem are the next task, which
 this section's per-round-pair step feeds.
+
+## 18. The wide-trail bound — the project's first positive security theorem
+
+Composing the per-round-pair trail-weight step `du^k * m^B <= du^B * m^k` (§17's `wide_trail_step`, itself
+resting on the branch-number fact `mixcol_branch_two`) over the SPN round structure yields the corpus's first
+*positive* security result (`rocq/theory/Glacis2Bound.v`, 0-axiom; `cas/40_widetrail.gp`). It flips the
+project's thesis: alongside "prove ciphers BROKEN" (rimekey_v1_broken, Glacis avalanche=1/8, x^2 collapse) we
+can now "prove a cipher STRONG in a stated model."
+
+**The theorem** (`glacis2_no_high_prob_trail`): for Glacis-2, no single differential characteristic over R
+rounds has probability exceeding `(du/m)^(B*floor(R/2))`, a ceiling that decays geometrically in R. For the
+concrete instance (`sbox8` differential uniformity `du = 5` from §16, modulus `m = 26`, guaranteed branch
+number `B = 2` from §17) the decisive integer inequality `5^28 * 2^64 < 26^28` is machine-checked
+(`glacis2_28_rounds_trail_bound`), so **at R = 28 rounds every single differential trail has probability below
+2^-64** — and R = 27 provably does not yet suffice (`glacis2_27_rounds_not_yet`). The same wide-trail
+arithmetic instantiated at the affine-predictability proxy `lin_best = 16` bounds single linear
+characteristics (`glacis2_no_high_corr_linear_trail`; R ~ 92 for a comparable target). CAS independently
+recomputes du=5, lin_best=16, the branch number, and confirms empirically-searched short-round trails respect
+the ceiling.
+
+**Honest scope (prominent, CLAUDE.md #5).** This is a single-CHARACTERISTIC bound — the standard first-order
+wide-trail guarantee — NOT a proof the cipher is secure. (1) A real differential's probability sums over all
+trails with the same input/output difference; this bounds each trail, not the sum (the differential effect;
+likewise linear hull vs single characteristic). (2) The "active boxes over a round pair >= branch number" is
+proven arithmetically and via invertibility, but the general combinatorial count for arbitrary width is a
+`valid_trail` well-formedness hypothesis (every concrete Glacis-2 trail satisfies it; CAS confirms). (3) Out
+of model: related-key, structural/integral/algebraic attacks, key-schedule weaknesses, and the exact Fourier
+linear correlation (lin_best is a counting proxy). Every theorem says "no single trail exceeds p," never "the
+cipher is secure." A single-trail differential-and-linear ceiling is necessary, not sufficient.
