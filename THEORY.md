@@ -531,3 +531,26 @@ group orders), one-sided (kp=1 / co=1 directions proven, values not), CAS-empiri
 from coupon-collector/distinct-pair counts), and single-characteristic trail exponents (per Glacis2Bound's
 scope). `trail=0` for classical ciphers means "no *proven* differential guarantee," not "differentially
 broken" — which is exactly why Glacis-2 lands incomparable to, not dominating, the bigram hand cipher.
+
+## 21. The (effort, security) Pareto frontier
+
+`rocq/theory/EffortSecurityFrontier.v` (0-axiom; `notes/effort-security-frontier.md`; `cas/44_frontier.gp`
+22/22). Because the project formalizes *both* the attack-cost axis (§20) and a hand-effort axis, each cipher
+becomes a point on an (effort, security) plane and Pareto-optimality becomes a theorem. Effort is a concrete
+tuple — table lookups per symbol (v1~2, Rimekey2~3, bigram~4, from the worked examples), memorization load, and
+a *proven* error-resynchronization window (the `{j,j+1,j+2}` window of the Rimekey error theorems).
+Pareto-dominance (no worse effort, no worse on every attack-cost axis, strictly better on one) is proven a
+strict partial order, and v1, Rimekey2, the bigram, Vigenere and the OTP are each proven Pareto-optimal: the
+Rimekey ladder *climbs* the frontier, each rung paying +1 lookup to close a named attack, so the rungs are
+incomparable and all lie on it (`sweet_spot_is_pareto`).
+
+Two IMPOSSIBILITY theorems make the trade-off a proven wall, not just plotted points: a public-keystream hand
+cipher is broken ciphertext-only *at any effort* (`effort_cannot_lift_public_keystream` — only a SECRET, not
+more lookups, lifts `co` off 0; generalizes rimekey_v1_broken), and monoalphabetic feedback caps
+known-plaintext resistance at the alphabet size regardless of lookups or nonlinearity
+(`monoalphabetic_feedback_caps_kp` / `kp_ceiling_flat_in_effort_within_mono` — the ceiling that forced the 2-D
+bigram). Honest scope: the effort tuple is a stated abstraction — only the error window is a *proven* effort
+coordinate; lookups are procedure cell-reads (the empirical timing protocol lives in notes/rimekey-usability.md),
+memory reuses the atlas's part-empirical keyspace bits, and the OTP/Vigenere placements are sentinel/anchor
+coordinates. What is PROVEN is the order structure (who dominates whom, who is optimal, the two ceilings); what
+is MODELED is each point's placement, only as strong as its flag.
