@@ -573,3 +573,24 @@ keyed-lookup design (a family, not one point). Three independent tools (Rocq vm_
 agree on every score. Honest scope: bounded space, single-characteristic proxy metrics — `candidate_accept =
 true` is a NECESSARY condition (rediscovers every known failure, admits Glacis-2), NOT a security proof; the
 accepted design's strength is only the single-characteristic wide-trail ceiling of §18.
+
+## 23. Three-tool cross-confirmation (adding an adversarial SMT search)
+
+The wide-trail security bound is now verified by three tools that fail along ORTHOGONAL axes (`smt/`,
+integrated into `run-check.sh` as a third track that SKIPs cleanly when z3 is absent). Rocq proves, for all
+inputs, that no differential characteristic over R rounds exceeds `(du/m)^(B*floor(R/2))` — but only *given*
+the wide-trail active-S-box count as a hypothesis (Glacis2Bound's honest-scope premise); a false branch claim
+fed in as that premise would prove a false ceiling with a clean proof. PARI/GP recomputes the DDT, branch
+number, and pinned thresholds *forward* from the definitions, catching a mismodeled object but never
+*searching* for a bound violation. Z3 closes the gap: encoding sbox8's DDT and the mixcol diffusion as
+constraints, it searches the trail space for a counterexample — confirming branch >= 2 (UNSAT), the wide-trail
+ceiling (UNSAT), and the decisive `5^28*2^64 < 26^28` (negation UNSAT), while independently rediscovering the
+honest Z/26 branch-2 exception at the zero divisor 13 (SAT). The three agree; and the value of the third is
+demonstrated concretely: the plausible-but-wrong "matrix is MDS => branch 3 everywhere" (true over a field,
+false over Z/26) is fed in, and only the SMT search refutes it — with the explicit counterexample (dx,dy)=(0,13)
+— whereas a designer who wrote that false branch into the Rocq `valid_trail` premise gets a green proof of a
+false ceiling and CAS's mean-avalanche read stays high. A disagreement fails the gate rather than passing
+quietly. Honest scope: z3 is fetched at runtime via uv (absent => track SKIPs, cross-confirmation simply
+absent there, not faked); the probe bounds a single round-pair characteristic (same single-trail scope as the
+other tracks); and it targets the Glacis-2 wide-trail bound specifically — correctness, perfect-secrecy, and
+the PRF reductions remain two-tool (Rocq+CAS).
