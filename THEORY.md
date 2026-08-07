@@ -397,3 +397,22 @@ protocol, and the frontier table. **Frontier conclusion:** the sweet spot is Rim
 second lookup (3→4) is worth it only against a known-plaintext threat. Prefer a keyed *lookup* alphabet over
 an arithmetic `x²` S-box (the Δ=13 collapse over `26=2·13`), and note the alphabet-size↔usability tension
 (bigger square = slower + glyph confusion 0/O, 1/I) that task #41 takes up.
+
+## 15. The alphabet-size axis
+
+`rocq/theory/Modulus.v` (0-axiom; `cas/37_alphabet_expansion.gp`, 24/24) lifts the shift/affine algebra
+off the fixed `m = 26` and studies `m ∈ {26, 32, 52, 62}` (A..Z, a confusable-pruned base32, a-zA-Z,
+a-zA-Z0-9): the shift orbit length is `m/gcd(k,m)` at every `m` (`orbit_return_gen`), and an affine
+multiplier is invertible iff `gcd(a,m)=1`, proven both ways (`affmul_unit_has_inverse` via Bézout;
+`affmul_nonunit_collapses` collapses `0` and `m/g`). `φ(m) = 12/16/24/30` and affine order
+`φ(m)·m = 312/512/1248/1860` across the candidates. The ergonomic verdict: expansion is a poor trade for
+hand use. Case adds exactly **+1 bit/symbol** but only when *semantic* — a unigram-IoC probe shows cosmetic
+case leaves the histogram (and its breakability) essentially unchanged (0.065→0.059), and even semantic case
+never reaches the `1/52` uniform floor, so the §6 frequency weakness survives at every `m` — while
+quadrupling the memorizable square (`52² = 2704 = 4·676`). Digits add only **+0.254 bit** yet contribute the
+most glyph confusion (`0/O, 1/I/l, 2/Z, 5/S, 8/B`) and the largest square (`62² = 3844`). All four writable
+moduli are even, so §11's `Δ = m/2` quadratic collapse is `m`-independent — a further argument for a keyed
+*lookup* alphabet over arithmetic nonlinearity. **Recommendation:** keep `m = 26` with a Baudot-style
+figure-shift for rare case/digits (preserving the small square, the `26!` keyed alphabet, and the
+bounded-error self-sync), reaching for a confusable-pruned base32 (`m ≈ 32`, Crockford drops `I/L/O/U`) only
+when the plaintext is natively alphanumeric.
