@@ -38,8 +38,8 @@ A single permutation of the alphabet; the *linear* ones expose multiplication th
 |--------|-----------|-----------|--------|
 | **Simple / keyed substitution** | arbitrary permutation ∈ `Sym(26)`; keyword alphabet | KEY PHRASE, HEADLINES, NUMBERED KEY (sub), NULL | ✅ (Sym(26) on alphabet, dual to transposition) |
 | **Affine / Atbash** | `c = a·p + b`, `gcd(a,26)=1` — *units group* `(Z/26)*` | (not ACA; archetype) | ✅ ⭐ (units `(Z/26)*⋉(Z/26,+)`) |
-| **Homophonic** | one→many, flattens frequency | HOMOPHONIC | ⬜ ⭐ (secrecy connection) |
-| **Baconian** | letter → 5-bit codeword | BACONIAN | ⬜ (injective bit-encoding) |
+| **Homophonic** | one→many, flattens frequency | HOMOPHONIC | ✅ (right-inverse; frequency→uniform toward OTP) |
+| **Baconian** | letter → 5-bit codeword | BACONIAN | ✅ (injective 5-bit embedding) |
 | **Compressocrat** | substitution + compression | COMPRESSOCRAT | ⬜ |
 
 ### 3. Polygraphic substitution — blocks of letters; linear (Hill) vs. combinatorial (squares)
@@ -58,7 +58,7 @@ The most interesting class for a novel scheme: this is where *diffusion* lives.
 |--------|-----------|-----------|--------|
 | **Bifid / Trifid (+ CM, twin, digrafid)** | Polybius coords → transpose → recombine | BIFID, TRIFID, CM BIFID, TWIN BIFID, TWIN TRIFID, DIGRAFID | ✅ Bifid (2n-slot permutation, diffusion); Trifid/variants ⬜ |
 | **Polybius numeric (+ Nihilist add)** | letter → number(s); Nihilist adds a Vigenère key on numbers | NIHILIST SUBSTITUTION, CHECKERBOARD, MONOME-DINOME, TRIDIGITAL, SYLLABARY, GRANDPRÉ | ⬜ ⭐ (bridges 1 & 4) |
-| **Morse fractionation** | text → Morse + separators → regroup — *variable-length prefix code* | FRACTIONATED MORSE, MORBIT, POLLUX | ⬜ ⭐ (non-uniform coding) |
+| **Morse fractionation** | text → Morse + separators → regroup — *variable-length prefix code* | FRACTIONATED MORSE, MORBIT, POLLUX | ✅ Fractionated Morse (unique-decodability proven); Morbit/Pollux ⬜ |
 | **Position-keyed fractionation** | Ragbaby (word-position shift), Condi | RAGBABY, CONDI | ⬜ (esoteric) |
 
 ### 5. Transposition — permute positions, letters unchanged — `Sym(n)` / permutation groups
@@ -67,7 +67,7 @@ Pure permutation theory; letters are fixed, only positions move.
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
 | **Columnar family** | keyed column permutation ∈ `Sym(n)` | COMPLETE/INCOMPLETE COLUMNAR, MYSZKOWSKI, AMSCO, NIHILIST TRANSPOSITION, CADENUS | ✅ complete columnar (→ `PermutationCipher`); incomplete/Myszkowski/AMSCO/Cadenus ⬜ |
-| **Geometric** | zigzag / route read-out | RAILFENCE, REDEFENCE, ROUTE, SEQUENCE | ⬜ |
+| **Geometric** | zigzag / route read-out | RAILFENCE, REDEFENCE, ROUTE, SEQUENCE | ✅ Railfence + column Route (keyless geometry); Redefence/Sequence ⬜ |
 | **Symmetry-structured** | Grille = rotating stencil (`C4`); Swagman = Latin square | GRILLE, SWAGMAN | ✅ (C4/Latin symmetry → valid perm; → `PermutationCipher`) |
 
 ### 6. Keystream & autokey — the frontier toward stream ciphers ⭐⭐
@@ -77,8 +77,8 @@ generalizes `CipherTheory.senc`, and is the closest classical analogue of modern
 | Cipher | Mechanism | ACA types | Status |
 |--------|-----------|-----------|--------|
 | **Autokey** | keystream = primer ‖ plaintext (self-propagating) | AUTOKEY | ✅ ⭐⭐ (feedback keystream) |
-| **Running key** | keystream = long natural-language text | RUNNING KEY | ⬜ ⭐ |
-| **Progressive / Interrupted key** | shift advances each period / restarts on a trigger | PROGRESSIVE KEY, INTERRUPTED KEY | ⬜ |
+| **Running key** | keystream = long natural-language text | RUNNING KEY | ✅ (=OTP shape; natural-language weakness) |
+| **Progressive / Interrupted key** | shift advances each period / restarts on a trigger | PROGRESSIVE KEY, INTERRUPTED KEY | ✅ (counter-advanced / data-triggered reset) |
 | **Gromark / Periodic Gromark** | lagged-Fibonacci PRNG generates the running number key | GROMARK, PERIODIC GROMARK | ✅ Gromark (recurrence proven); Periodic ⬜ |
 
 ## Reusable library status (`rocq-proofs`)
