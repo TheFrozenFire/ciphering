@@ -294,3 +294,43 @@ the classic monoalphabetic wall. It satisfies §8 constraint 4 (secret in the co
 constraint 1 (the combiner is still a fixed substitution, read off the histogram of `(s_i, k_i)` pairs
 given cribs). The next rung is a *data-dependent / nonlinear* keyed combiner that resists that entrywise
 recovery — the genuine memorizable nonlinearity.
+
+## 11. RimekeyNL: two nonlinear rungs, and what each provably buys
+
+`rocq/theory/RimekeyNL.v` (all headline theorems 0-axiom; `cas/33_rimekey_nl.gp`) adds nonlinearity to
+Rimekey2's keyed feedback in two rungs, each with a certificate of *exactly* the attack it closes — and
+one honest negative surprise from the even modulus.
+
+**Rung 1 — a non-affine keyed alphabet (closes the linear 2-crib shortcut).** Rimekey2's keyed alphabet
+`π` might be *affine* (`π x = (a x + b) mod 26`), and an affine alphabet is pinned by just **two**
+known-plaintext cribs (`Cryptanalysis.v` `affine_key_determined`). A keyed **quadratic**
+`pi_quad a b c x = (a x² + b x + c) mod 26` escapes this: its consecutive differences are not constant
+mod 26 (`pi_quad_not_affine` via `affine_consec_diff`), and two quadratics can agree on two cribs yet
+differ on a third (`quad_not_two_crib_determined`) — so two points cannot pin a nonlinear alphabet, and
+the attacker is forced back to the full sweep.
+
+**The honest surprise — non-affine ≠ differentially strong over an even modulus.** One expects a quadratic
+to also have low differential uniformity; over `Z/26` it does **not**. At `Δ = 13`, `2·Δ = 26 ≡ 0`, so
+`(x+13)² − x² ≡ 13` for *every* `x` — a total collapse, forcing differential uniformity to the maximal
+`26` (CAS: all 26 inputs share one difference). So `x²` is non-affine but differentially degenerate. A
+keyed **lookup** alphabet (a keyword-mixed permutation) instead measures DU ≈ **10** — genuinely nonlinear.
+Two lessons fall out: (i) prefer the hand-friendly *lookup* alphabet over arithmetic nonlinearity — it is
+both easier by hand *and* differentially stronger here; (ii) the modulus itself matters (26 = 2·13 is
+hostile to quadratic nonlinearity), which is exactly the axis task #41 opens. Rung 1 also does *not* lift
+the monoalphabetic ceiling: whatever `π`, it is still a function of one feedback value, so ~26 cribs
+recover it entrywise. Rung 1 defeats the *linear/affine* shortcut, not known-plaintext.
+
+**Rung 2 — bigram feedback (raises the known-plaintext bar itself).** Key the feedback on the *pair*
+`(c_{i-1}, c_{i-2})` through a two-lookup table `tbl x y = π((x + π y) mod 26)` (`rimekey3`). Because `y`
+passes through `π` before the sum, the shift does **not** factor through `x + y`
+(`rimekey3_feedback_not_through_sum`: equal-sum pairs `(0,1)`,`(1,0)` give different shifts; CAS: all 26
+sum-classes are split). An analyst can no longer treat the key as 26 unknowns indexed by the sum — the
+key is a genuine function of 676 pairs, so the known-plaintext bar rises from 26 values toward 676. And
+round-trip is still free for *any* table (`rimekey3_roundtrip`: both parties hold both taps), just as for
+Rimekey2 — so this costs the hand-cipherer only a second square lookup per letter.
+
+**The frontier, made concrete.** v1 (broken, ciphertext-only) → Rimekey2 (keyed, defeats ciphertext-only,
+KP bar 26) → rung 1 (non-affine, defeats the 2-crib linear shortcut) → rung 2 (bigram, KP bar 676). Each
+step is one more memorized element (a mixed alphabet; then a second lookup) traded for one named attack
+closed — the memorability↔strength frontier the hand-cipher criteria (§ pen-and-paper) name, now a ladder
+of theorems rather than folklore. None claims computer strength; each states its own ceiling.
