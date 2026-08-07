@@ -27,3 +27,6 @@ Glacis.v
 theory/Confusion.v
 theory/Fractionation.v
 theory/HandCipher.v
+theory/Keystream.v
+theory/Secrecy.v
+theory/Cryptanalysis.v
