@@ -16,7 +16,7 @@ cd "$(dirname "$0")"
 
 # The SMT track's probe drivers (each a self-contained z3 python script that prints SKIP+exit 0 if
 # z3 is missing, and DISAGREE on any mismatch).  Add new probes here.
-DRIVERS=(glacis2_trail.py rk4_swap_recover.py)
+DRIVERS=(glacis2_trail.py rk4_swap_recover.py statistical_kp.py)
 
 # --- Solver/runner selection --------------------------------------------------------------------
 # We need z3's PYTHON bindings (the drivers build DDTs / encode constraints in the z3 python API).

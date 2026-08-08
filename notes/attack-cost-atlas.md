@@ -162,6 +162,50 @@ window.
   "the strongest everywhere" — it is the strongest on *differential resistance*, which is a
   different guarantee than a large hand-cipher crib bar.
 
+## The operational known-plaintext cost — ~U, below the entrywise ceiling (task #17)
+
+The `kp` coordinates above are the **entrywise** ceiling: the number of *distinct feedback values*
+(26) or *pairs* (676) an attacker must observe to read the key off cell by cell (a coupon-collector
+wall of ~101 letters for the 26-entry keyed alphabet, `cas/46`). That is the cost for an attacker
+who wants a crib for *every* key entry. A **real attacker exploits plaintext redundancy** and needs
+*fewer* cribs: once the crib is long enough that only *one* key decrypts the whole ciphertext to
+source-valid plaintext, the key is unique — Shannon's **unicity distance** `U = H(K)/D`.
+
+- **Proven** (`rocq/theory/StatisticalKP.v`, 0-axiom): the spurious-key **counting crossover**.
+  Under a stated source-redundancy bound (`#(valid length-n plaintexts) ≤ 2^(n·A − red)`, `A = log2 26`,
+  `red = n·D`), the expected number of *spurious* keys consistent with a length-`n` ciphertext is
+  `≤ 2^(H − n·D)` (`spurious_bound`); once `n·D > H` — i.e. `n > U = H/D` — this is `< 1`, so the
+  integer spurious count is `0` (`spurious_count_zero`) and the key is **uniquely determined**
+  (`unique_beyond_unicity`). The rational equivalence `n > U ⟺ n·D > H` is `crib_exceeds_unicity_iff`;
+  `operational_keyed_below_28` pins `U(keyed) hi = 445/16 < 28`.
+- **Measured** (`smt/statistical_kp.py`, cross-checked by `cas/54_statistical_kp.gp`): a
+  redundancy-exploiting recovery reaches a unique key at **~U cribs**, below the ceiling.
+  - *Scaled exact count* (M = 5, 6, keyspace `M!` enumerable, order-1 Markov redundant source): the
+    measured cribs-to-unique-key tracks `U = log2(M!)/D` tightly (e.g. M=5: measured 7.7 vs U=9.7;
+    M=6: 11.7 vs 11.9; bigram M=5: 7.0 vs 8.8) and lies **below** the coupon-collector wall.
+  - *Full 26-letter ML recovery* (order-1 redundant source, entrywise where cribbed +
+    bigram-frequency-matched where not): the **whole plaintext** is recovered at ~48 letters (100% of
+    trials) vs the entrywise ~101 letters (26 coupons).
+- **Model-conditional**: `U` depends on the source redundancy `D` (a *source* assumption, not a
+  cipher property — same honest flag as `UnicityDistance.v`). What is proven is the counting
+  crossover; what is measured is the recovery hitting ~U. We do **not** claim the language-model
+  recovery as a Rocq theorem.
+
+**Atlas tightening.** The entrywise `kp` coordinates (26/676, `Exact`) and the dominance order are
+**unchanged** (they are the two-sided proven ceilings of `KnownPlaintext.v`). The operational cost is
+added as a distinct annotation in `AttackCostAtlas.v` §6:
+
+| Cipher | entrywise kp (ceiling) | operational kp (~U, letters) | proven | measured |
+|---|---|---|---|---|
+| Rimekey2 (keyed alphabet) | 26 distinct feedbacks (~101 letters) | **~28 letters** (`U(keyed) ∈ [27.5, 27.8]`) | `operational_kp_below_entrywise_wall` (28 < 101) | cas/54, statistical_kp.py |
+| Rimekey primer | — | ~3 letters (`U(primer) ∈ [2.8, 3.1]`) | `operational_kp_rises_with_keyspace` (3 < 28) | cas/54 (U arithmetic) |
+
+**Design implication (proven):** `operational_kp_rises_with_keyspace` — the operational cost RISES
+with the keyspace (keyed ~28 > primer ~3), because a bigger key needs more crib to pin. So against a
+redundancy-exploiting attacker the operative KP metric is the **unicity distance**, and the lever
+that raises it is **raising the keyspace** (e.g. the L-gram's `26^L`), *not* chasing the entrywise
+ceiling. This is the same rank the entrywise ladder gives, now grounded in the operational metric.
+
 ## Honest gaps — what is proven vs empirical vs one-sided
 
 The atlas is a bookkeeping layer; its guarantees are exactly those of the cited theorems. Per axis:

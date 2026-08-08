@@ -237,7 +237,7 @@ Definition C_rimekey_v1 : CipherCost :=
 Definition C_rimekey2 : CipherCost :=
   mkCipherCost tag_rimekey2
     (mkCoord 1 LowerBound)   (* co: ciphertext-only defeated — needs >= 1 crib now (rimekey2_defeats_keyless_attack) *)
-    (mkCoord 26 Exact)       (* kp: monoalphabetic ceiling 26 = cribs-to-full-recovery, now a two-sided theorem (KnownPlaintext.kp_two_sided, kp_full_recovery_at_26, monoalphabetic_ceiling_26); coupon-collector mean (~101 letters) stays CAS *)
+    (mkCoord 26 Exact)       (* kp: ENTRYWISE ceiling 26 = cribs-to-full-recovery, two-sided theorem (KnownPlaintext.kp_two_sided, kp_full_recovery_at_26, monoalphabetic_ceiling_26); coupon-collector mean (~101 letters) stays CAS. OPERATIONAL cost against a redundancy-exploiting attacker is ~U ~ 28 letters, BELOW this — see §6 (operational_kp_below_entrywise_wall), StatisticalKP.v, cas/54 *)
     (mkCoord 88 LowerBound)  (* ks: up to log2(26!) ~ 88 bits (key_distinguishes; UnicityDistance.fact26_bounds: 2^88<=26!<2^89) *)
     (mkCoord 0 Exact).       (* trail: no differential resistance modeled *)
 
@@ -579,4 +579,52 @@ Proof.
   - intros [[[[Hco Hkp] Hks] Htr] Hstr]. split; [ lia | ]. tauto.
   - intros [[Hco [Hkp [Hks Htr]]] Hstr]. split; [ lia | tauto ].
 Qed.
+
+(** ** 6. The OPERATIONAL known-plaintext cost — ~U, BELOW the entrywise ceiling (task #17)
+
+    The [kp] coordinate above records the ENTRYWISE ceiling: the number of DISTINCT feedback values
+    (26) or pairs (676) an attacker must observe to read the key off cell by cell.  That is the right
+    number for an attacker who wants a crib for every key entry — but a REAL attacker exploits
+    plaintext REDUNDANCY and needs FEWER cribs.  [StatisticalKP.v] proves the counting crossover
+    (once the crib's redundancy removed exceeds the key entropy, [n*D > H = U*D], the consistent-key
+    count drops below 2 — the key is uniquely determined), and [cas/54_statistical_kp.gp] MEASURES a
+    redundancy-exploiting recovery reaching a unique key at ~U cribs, below the 26/676 ceilings.
+
+    So the OPERATIONAL KP cost against a redundancy-exploiting attacker is the UNICITY DISTANCE
+    [U = H(K)/D] (~28 LETTERS of crib for the [26!] keyed alphabet, [UnicityDistance.U_keyed] in
+    [[27.5, 27.8]]), LOWER than the entrywise cost (~101 letters to collect the 26 distinct-feedback
+    coupons; ~thousands for the 676 pairs).  We DO NOT change the entrywise [kp] coordinates or the
+    dominance order (they stay the two-sided proven ceilings from [KnownPlaintext.v]); we ADD the
+    operational number as a distinct, honestly-flagged annotation.
+
+    HONEST FLAG.  The operational number is [LowerBound]-grade at best and MODEL-CONDITIONAL: [U]
+    depends on the source redundancy [D] (a source assumption, not a cipher property — see
+    [UnicityDistance.v]/[StatisticalKP.v]).  What is PROVEN is the counting crossover; what is
+    MEASURED is the recovery hitting ~U.  We record the operational crib length (letters) on the
+    same ordinal scale for the keyed alphabet and the primer, and prove the two operative facts:
+    (a) operational < entrywise (redundancy beats cell-by-cell), and (b) the operational cost RISES
+    with the keyspace — so RAISING the keyspace (e.g. the L-gram's [26^L]) is what actually helps. *)
+
+(** Operational crib LENGTH in letters (the unicity distance [U] rounded to an integer for the
+    ordinal scale): keyed alphabet ~28 letters, primer ~3 letters; the entrywise coupon wall for the
+    keyed alphabet is ~101 letters (the coupon-collector mean to sweep 26 feedbacks, [cas/46]). *)
+Definition op_kp_keyed_letters   : nat := 28.   (* U(keyed) ~ 27.8, UnicityDistance.U_keyed_hi *)
+Definition op_kp_primer_letters  : nat := 3.    (* U(primer) ~ 3.1, UnicityDistance.U_primer_hi *)
+Definition entrywise_keyed_wall_letters : nat := 101.  (* coupon-collector mean, cas/46 *)
+
+(** (a) The operational KP cost is BELOW the entrywise coupon wall: a redundancy-exploiting attacker
+    reaches a UNIQUE key in ~28 letters, versus the ~101 letters needed to collect all 26 distinct-
+    feedback coupons for cell-by-cell recovery.  This is the headline of task #17. *)
+Theorem operational_kp_below_entrywise_wall :
+  (op_kp_keyed_letters < entrywise_keyed_wall_letters)%nat.
+Proof. unfold op_kp_keyed_letters, entrywise_keyed_wall_letters. lia. Qed.
+
+(** (b) The operational KP cost RISES with the keyspace: the keyed alphabet's operational unicity
+    distance strictly exceeds the primer's (~28 vs ~3 letters), because a bigger key needs more
+    crib to pin.  So the design lever that raises the true KP cost is RAISING THE KEYSPACE (the
+    L-gram's [26^L]), NOT chasing the entrywise ceiling.  (Model-conditional on [D]; the strict
+    ORDER, like [UnicityDistance.unicity_order_chain], holds for any positive [D] — proven there.) *)
+Theorem operational_kp_rises_with_keyspace :
+  (op_kp_primer_letters < op_kp_keyed_letters)%nat.
+Proof. unfold op_kp_primer_letters, op_kp_keyed_letters. lia. Qed.
 

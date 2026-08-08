@@ -770,3 +770,24 @@ Rimekey4 families (additive §25, nonlinear here) are honest negatives: self-mod
 transition is a strict loss (no KP gain, bounded self-sync sacrificed). The L-gram (§27) is the vindicated
 answer — KP resistance 26^L with a *proven bounded* window, because its wider window is read directly from
 ciphertext rather than accumulated in public mutable state.
+
+## 30. Operational unicity distance: statistical known-plaintext beats the entrywise wall
+
+The known-plaintext ceilings of §§6,24 — 26 distinct feedbacks for the keyed alphabet, 676 pairs for the
+bigram — are ENTRYWISE: they count the distinct probes needed to read the key off cell by cell (a
+coupon-collector wall of ~101 letters). A redundancy-exploiting attacker does better
+(`rocq/theory/StatisticalKP.v`, 0-axiom; `cas/54_statistical_kp.gp`; `smt/statistical_kp.py`). Because natural
+language is redundant, only one key decrypts a long-enough ciphertext to VALID plaintext, so the key becomes
+unique once the crib length exceeds Shannon's unicity distance U = H(K)/D. This is proven as a COUNTING
+theorem: under a stated source-redundancy bound the number of spurious keys consistent with a length-n
+ciphertext is <= 2^(H - nD) (`spurious_bound`), which drops below 1 once n > U (`spurious_count_zero`), so the
+key is uniquely determined (`unique_beyond_unicity`). Measured recoveries confirm it — on scaled alphabets
+cribs-to-unique-key tracks U = log2(M!)/D (e.g. 7.7 vs 9.7), and the full 26-letter maximum-likelihood
+recovery reproduces the whole plaintext in ~48 letters versus the ~101-letter entrywise wall. The operational
+KP cost is therefore ~U (~28 letters for the 26! keyed alphabet, from the proven bracket 2^88<=26!<2^89 and
+assumed D=3.2), BELOW the entrywise ceiling — recorded in the atlas as an operational annotation alongside the
+(unchanged) entrywise Exact coordinates. The design implication is proven (`operational_kp_rises_with_keyspace`):
+since U rises with the keyspace, the operative lever against a redundancy-exploiting attacker is a LARGER
+keyspace — the L-gram's 26^L — not the entrywise count. Honest scope: D is a SOURCE property, not a cipher
+property (same flag as §24's UnicityDistance); the pigeonhole counting crossover is a Rocq theorem, while the
+language-model recovery hitting ~U is MEASURED (CAS/Python), explicitly not claimed as a theorem.

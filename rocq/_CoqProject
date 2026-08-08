@@ -47,3 +47,4 @@ theory/Rimekey4Cryptanalysis.v
 theory/Rimekey4Attack.v
 theory/RimekeyFigShift.v
 theory/RimekeyLgram.v
+theory/StatisticalKP.v
