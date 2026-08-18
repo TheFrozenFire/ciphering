@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Top-level cross-confirmation gate for the ciphering project.
-# THREE tracks that FAIL DIFFERENTLY (CLAUDE.md #1): CAS (PARI/GP forward computation), Rocq
+# THREE tracks that FAIL DIFFERENTLY (AGENTS.md #1): CAS (PARI/GP forward computation), Rocq
 # (deductive proof), and SMT (z3 constraint/counterexample search over the differential-trail space).
 # Each track SKIPs cleanly (exit 0) when its tool is absent, so CI stays green on hosts that only have
 # some of them; a present tool that FAILS — or, for SMT, DISAGREES with the other two — exits non-zero.

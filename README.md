@@ -3,9 +3,10 @@
 What is the actual mathematical structure that makes a cipher a cipher — and can we formalize
 it well enough to *build a new one on purpose*?
 
-This repo is a laboratory for the **theory of ciphering**, developed the way you'd verify a
-smart contract: every claim that matters is machine-checked, and checked by **two tools that fail
-differently** so that agreement between them is evidence rather than an artifact of one setup. We
+This repo is a laboratory for the **theory of ciphering**. Every claim
+that matters is machine-checked, and checked by **two tools that fail
+differently** so that agreement between them is evidence rather than an
+artifact of one setup. We
 start with the Vigenère cipher — old, breakable, completely understood — because it is the
 smallest example that already contains the whole algebraic skeleton: a keyed family of
 permutations of a message space, closed under composition, with a group of keys acting by
@@ -26,7 +27,7 @@ counterexample. Rocq proves *the property holds for the modeled object*; CAS is 
 *the modeled object is the right object*; SMT is insurance that *the premises the proof assumed are
 actually true of that object* (the failure mode neither a proof nor a forward computation surfaces
 on its own — see the crosswalk below). See [`THEORY.md`](THEORY.md) for the mathematics and
-[`CLAUDE.md`](CLAUDE.md) for the working discipline.
+[`AGENTS.md`](AGENTS.md) for the working discipline.
 
 ### Why three tools, and how they fail differently
 
