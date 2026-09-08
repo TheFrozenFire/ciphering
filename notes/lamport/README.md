@@ -1,12 +1,8 @@
-# Lamport route freeze
+# Lamport review is not the map
 
-New paper/plan/cut headlines freeze a **route** here before CAS or
-Rocq. Procedure: harness skill `lamport-audit`. Existing theorems
-are grandfathered.
+Do not check convert/forward/reverse/STATUS here. Notes are scratch.
 
-From the repo root: `bash ../formal-verification/tooling/lamport-gate --root .`
-
-Worked split (sibling theory repo, not this tree):
-`unknown-order/notes/lamport/` — live target
-`residual-solver-constructs-factor` (`NOT ESTABLISHED`) vs
-`invert-all-units-folds` (`FOLLOWS`, `split_from` the live target).
+Durable split (when a headline is weaker than a live target): unused
+`*_open_named`, the closed theorem, `Not [that_open_named]` on the
+`(** **` comment, harvested by `named-skips`. See unknown-order
+`generated/NAMED_SKIPS.md` and `rocq/Routes.v` for the shape.
