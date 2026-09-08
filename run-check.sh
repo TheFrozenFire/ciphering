@@ -17,6 +17,13 @@ bash rocq/run-check.sh || fail=1
 echo
 echo "===================== SMT (z3) =========================="
 bash smt/run-check.sh || fail=1
+echo
+echo "===================== Lamport route STATUS =============="
+if [[ -x ../formal-verification/tooling/lamport-gate ]]; then
+  bash ../formal-verification/tooling/lamport-gate --root . || fail=1
+else
+  echo "lamport-gate: harness tooling not found — SKIP"
+fi
 
 echo
 if [[ $fail -eq 0 ]]; then echo "ciphering: all present tracks OK"; else echo "ciphering: a track FAILED" >&2; exit 1; fi

@@ -42,6 +42,10 @@ cipher, a proof, or a witness.
    establishes: symbol-level vs message-level, per-key vs over-all-keys, sampled vs exhaustive. The
    OTP perfect-secrecy story is proven at the symbol level in Rocq and exhaustively at n=2 in CAS —
    state it that way, not as an unqualified "perfect secrecy proven."
+   A **new** paper/plan/cut freezes its route with harness `lamport-audit`
+   before CAS/Rocq. Reverse `FOLLOWS` on a weaker sentence ⇒ prove that
+   sentence. Lamport is not a confirming tool. Grandfather existing
+   theorems. Artifacts: `notes/lamport/<claim-id>/`.
 
 ## Toolchain
 
@@ -51,7 +55,8 @@ cipher, a proof, or a witness.
 - **PARI/GP** (`gp`). Gate witnesses through `tooling/cas-gate.sh` — `gp -q` exits 0 even on
   `error()`, so the gate inspects output, not the exit code. Multi-line `for(...)` loops need
   trailing `\` continuations (this build parses a bare newline inside the loop as end-of-input).
-- `bash run-check.sh` runs both; each track SKIPs cleanly if its tool is absent.
+- `bash run-check.sh` runs CAS, Rocq, and SMT; each track SKIPs cleanly if its tool is absent.
+  It also runs `lamport-gate` when `notes/lamport/` contains `STATUS.yaml`.
 
 ## Rocq style (matches rocq-proofs/PROOF_STYLE.md)
 
